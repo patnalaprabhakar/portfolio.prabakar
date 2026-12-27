@@ -108,7 +108,9 @@ export function createAdminAuthHandler({
       return jsonResponse(401, { error: "Sign in again with a verified Firebase account." });
     }
     if (email !== config.email) {
-      return jsonResponse(403, { error: "This account is not authorized for portfolio admin." });
+      return jsonResponse(403, {
+        error: "This account is not authorized for portfolio admin. Sign in with the configured admin email.",
+      });
     }
 
     const signedInAt = new Date(now()).toISOString();

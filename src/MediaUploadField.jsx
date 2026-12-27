@@ -6,7 +6,7 @@ const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
 const FILE_TYPES = {
   image: {
     accept: "image/jpeg,image/png,image/webp",
-    description: "JPG, PNG, or WebP Â· max 60 MB",
+    description: "JPG, PNG, or WebP · max 60 MB",
   },
   media: {
     accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm",
@@ -14,7 +14,7 @@ const FILE_TYPES = {
   },
   pdf: {
     accept: "application/pdf",
-    description: "PDF Â· max 60 MB",
+    description: "PDF · max 60 MB",
   },
 };
 
@@ -122,7 +122,7 @@ export default function MediaUploadField({
         <span className="cc-helper">
           {uploading
             ? "Uploading to Turso..."
-            : `${fileType.description} Â· stored in Turso and served by this app`}
+            : `${fileType.description} · stored in Turso and served by this app`}
         </span>
       </label>
       {hasExternalValue && (

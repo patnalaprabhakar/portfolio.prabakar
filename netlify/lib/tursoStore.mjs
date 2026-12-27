@@ -53,7 +53,33 @@ async function getDefaultClient() {
         const { createClient } = await import(localClientModule);
         return createClient({ url });
       }
-      return createWebClient({ url, authToken });
+      const normalizedUrl = url.replace(/^libsql:\/\//i, "https://");
+      return createWebClient({
+        url: normalizedUrl,
+        authToken,
+        fetch: async (input, init) => {
+          const response = await globalThis.fetch(input, init);
+          if (!response.ok) {
+            const target = typeof input === "string" ? input : input?.url ?? "";
+            let endpoint = "unknown";
+            try {
+              const parsed = new URL(target);
+              endpoint = `${parsed.origin}${parsed.pathname}`;
+            } catch {
+              endpoint = "invalid-url";
+            }
+            console.error("Turso HTTP error", {
+              status: response.status,
+              contentType: response.headers.get("content-type"),
+              endpoint,
+              urlScheme: url.split(":")[0],
+              tokenLength: authToken.length,
+              tokenLooksJwt: authToken.split(".").length === 3,
+            });
+          }
+          return response;
+        },
+      });
     });
   }
 

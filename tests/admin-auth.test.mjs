@@ -326,3 +326,12 @@ test("portfolio storage identifies missing Turso credentials", async () => {
   assert.equal(response.statusCode, 503);
   assert.match(JSON.parse(response.body).error, /TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
 });
+
+test("same-origin check handles capitalized Origin and Host headers", async () => {
+  const response = await authHandler({
+    httpMethod: "DELETE",
+    headers: { Origin: "https://portfolio.example.com", Host: "portfolio.example.com" },
+  });
+
+  assert.equal(response.statusCode, 200);
+});

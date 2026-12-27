@@ -2,6 +2,7 @@ import { getAssetStore } from "../lib/tursoStore.mjs";
 import { jsonResponse } from "../lib/adminAuth.mjs";
 
 const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+const MAX_INLINE_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 function safeFileName(fileName) {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "portfolio-media";
@@ -76,10 +77,24 @@ export function createPortfolioMediaHandler({
           return jsonResponse(503, { error: "Stored media metadata is invalid." });
         }
         const chunks = [firstChunk.data];
+        let totalBytes = firstChunk.data.byteLength ?? firstChunk.data.length ?? 0;
+        if (totalBytes > MAX_INLINE_RESPONSE_BYTES) {
+          return jsonResponse(413, {
+            error: "Media is too large for a single response. Request it with ?chunk=0.",
+            chunkCount,
+          });
+        }
         for (let index = 1; index < chunkCount; index += 1) {
           const chunk = await getAssetStoreProvider.get(`${id}:${index}`);
           if (!chunk || chunk.contentType !== firstChunk.contentType) {
             return jsonResponse(503, { error: "Stored media upload is incomplete." });
+          }
+          totalBytes += chunk.data.byteLength ?? chunk.data.length ?? 0;
+          if (totalBytes > MAX_INLINE_RESPONSE_BYTES) {
+            return jsonResponse(413, {
+              error: "Media is too large for a single response. Request it with ?chunk=0.",
+              chunkCount,
+            });
           }
           chunks.push(chunk.data);
         }

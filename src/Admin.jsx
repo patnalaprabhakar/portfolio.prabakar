@@ -57,7 +57,7 @@ function authErrorMessage(error) {
     return "Enable Google and Email/Password providers in Firebase Authentication.";
   }
   if (code === "auth/unauthorized-domain") {
-    return "Authorize this hostname in Firebase Console → Authentication → Settings → Authorized domains. For Netlify production, add prabhakar-portfolio-main.netlify.app; add localhost only for local development.";
+    return "Authorize this hostname in Firebase Console → Authentication → Settings → Authorized domains. For Netlify production, add portfolio-prabakar.netlify.app; add localhost only for local development.";
   }
   if (code === "auth/account-exists-with-different-credential") {
     return "This email already has an email/password account. Sign in with that password to connect Google.";
@@ -83,6 +83,18 @@ function authErrorMessage(error) {
   if (code === "auth/invalid-email") {
     return "Enter a valid email address.";
   }
+  if (code === "auth/too-many-requests") {
+    return "Too many sign-in attempts. Wait a few minutes and try again.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "Network error while contacting Firebase. Check your connection and try again.";
+  }
+  if (code === "auth/user-disabled") {
+    return "This Firebase account is disabled.";
+  }
+  if (code === "auth/requires-recent-login") {
+    return "Sign in again to complete this action.";
+  }
   return error instanceof Error ? error.message : "Firebase sign-in could not be completed.";
 }
 
@@ -98,7 +110,7 @@ async function completeFirebaseSignIn(user) {
 }
 
 function Admin() {
-  const [status, setStatus] = useState("signed-out");
+  const [status, setStatus] = useState("checking");
   const [content, setContent] = useState(defaultPortfolioContent);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -115,6 +127,7 @@ function Admin() {
   const changeAuthMode = (mode) => {
     setAuthMode(mode);
     setLinkPasswordReady(false);
+    setPendingGoogleCredential(null);
     setError("");
     setNotice("");
   };
@@ -149,6 +162,7 @@ function Admin() {
         if (!active) return;
         setAuthMode("sign-in");
         setLinkPasswordReady(false);
+        setPendingGoogleCredential(null);
         setPassword("");
         setError(authErrorMessage(requestError));
         setStatus("signed-out");
@@ -222,6 +236,13 @@ function Admin() {
       await completeFirebaseSignIn(credential.user);
     } catch (signInError) {
       setError(authErrorMessage(signInError));
+      if (signInError?.code === "auth/account-exists-with-different-credential") {
+        const pending = GoogleAuthProvider.credentialFromError(signInError);
+        if (pending) setPendingGoogleCredential(pending);
+        if (typeof signInError.customData?.email === "string") {
+          setEmail(signInError.customData.email);
+        }
+      }
       setGoogleRedirectAvailable(signInError?.code === "auth/popup-closed-by-user");
       setBusyAction("");
     }
@@ -340,6 +361,7 @@ function Admin() {
       }
     }
     setLinkPasswordReady(false);
+    setPendingGoogleCredential(null);
     changeAuthMode("sign-in");
   };
 

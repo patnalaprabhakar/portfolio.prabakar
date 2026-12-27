@@ -565,7 +565,7 @@ export default function PortfolioSite({
               </div>
             </div>
             <div className="identity-copy">
-              <p className="eyebrow">01 â€” THE PERSON</p>
+              <p className="eyebrow">01 — THE PERSON</p>
               <p className="identity-kicker">
                 {content.identity.title.split("\n")[0]}
                 <br />
@@ -585,7 +585,7 @@ export default function PortfolioSite({
         <section className="projects section-shell" id="projects">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">02 â€” SELECTED WORK</p>
+              <p className="eyebrow">02 — SELECTED WORK</p>
               <h2>Project<br /><span>archive.</span></h2>
             </div>
             <p className="section-intro">
@@ -705,7 +705,7 @@ export default function PortfolioSite({
                           <p>{project.description}</p>
                           <div className="archive-card-footer">
                             <span className="archive-card-meta">
-                              {[project.role, project.timeline].filter(Boolean).join(" Â· ") ||
+                              {[project.role, project.timeline].filter(Boolean).join(" · ") ||
                                 (project.type || category.name).toUpperCase()}
                             </span>
                             <span className="archive-card-cta">VIEW DETAILS ↗</span>
@@ -728,7 +728,7 @@ export default function PortfolioSite({
         <section className="journey section-shell" id="journey">
           <div className="section-heading journey-heading">
             <div>
-              <p className="eyebrow">03 â€” THE JOURNEY</p>
+              <p className="eyebrow">03 — THE JOURNEY</p>
               <h2>Work &amp; growth<span>.</span></h2>
             </div>
             <p className="section-intro">
@@ -769,7 +769,7 @@ export default function PortfolioSite({
 
         <section className="expertise section-shell" id="expertise">
           <div className="expertise-heading">
-            <p className="eyebrow">04 â€” WHAT I BRING</p>
+            <p className="eyebrow">04 — WHAT I BRING</p>
             <h2>Areas of<br /><span>exploration.</span></h2>
           </div>
           <div className="expertise-grid">
@@ -787,7 +787,7 @@ export default function PortfolioSite({
 
         <section className="contact section-shell" id="contact">
           <div className="contact-heading">
-            <p className="eyebrow">05 â€” YOUR TURN</p>
+            <p className="eyebrow">05 — YOUR TURN</p>
             <h2>Have something<br /><span>in mind?</span></h2>
             <p className="section-intro">
               A project, a question, or just want to say hello? Send a note and

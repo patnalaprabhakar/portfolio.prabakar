@@ -149,3 +149,18 @@ test("media route rejects malformed asset ids", async () => {
 
   assert.equal(response.statusCode, 400);
 });
+
+test("media route returns 413 for unchunked responses larger than 4 MB", async () => {
+  const id = randomUUID();
+  const chunk = Buffer.alloc(3 * 1024 * 1024, 1);
+  await assetStore.set({ id: `${id}:0`, fileName: "2:large.mp4", contentType: "video/mp4", data: chunk });
+  await assetStore.set({ id: `${id}:1`, fileName: "2:large.mp4", contentType: "video/mp4", data: chunk });
+
+  const response = await mediaHandler({
+    httpMethod: "GET",
+    queryStringParameters: { id },
+  });
+
+  assert.equal(response.statusCode, 413);
+  assert.equal(JSON.parse(response.body).chunkCount, 2);
+});

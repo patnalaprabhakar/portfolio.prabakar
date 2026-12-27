@@ -70,8 +70,13 @@ export function getSession(event, secret) {
 }
 
 export function isSameOrigin(event) {
-  const origin = event.headers.origin;
-  const host = event.headers["x-forwarded-host"] ?? event.headers.host;
+  const headers = event.headers ?? {};
+  const origin = headers.origin ?? headers.Origin;
+  const host =
+    headers["x-forwarded-host"] ??
+    headers["X-Forwarded-Host"] ??
+    headers.host ??
+    headers.Host;
   if (!origin || !host) return false;
 
   try {
