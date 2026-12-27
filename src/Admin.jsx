@@ -17,6 +17,7 @@ import {
   updatePassword,
 } from "firebase/auth";
 import PortfolioSite from "./PortfolioSite.jsx";
+import PasswordInput from "./PasswordInput.jsx";
 import { defaultPortfolioContent } from "./portfolioContent.js";
 import { firebaseAuth, firebaseConfigured, googleProvider } from "./firebaseClient.js";
 
@@ -137,10 +138,19 @@ function Admin() {
     let active = true;
     const initializeAdmin = async () => {
       try {
-        const redirectIntent = sessionStorage.getItem(GOOGLE_REDIRECT_INTENT_KEY);
+        let redirectIntent = null;
+        try {
+          redirectIntent = sessionStorage.getItem(GOOGLE_REDIRECT_INTENT_KEY);
+        } catch {
+          redirectIntent = null;
+        }
         if (firebaseConfigured && firebaseAuth && redirectIntent) {
           const credential = await getRedirectResult(firebaseAuth);
-          sessionStorage.removeItem(GOOGLE_REDIRECT_INTENT_KEY);
+          try {
+            sessionStorage.removeItem(GOOGLE_REDIRECT_INTENT_KEY);
+          } catch {
+            // Ignore storage removal errors in restricted browser contexts.
+          }
           if (!active) return;
           if (credential) {
             await completeFirebaseSignIn(credential.user);
@@ -155,9 +165,14 @@ function Admin() {
           return;
         }
         setAdminEmail(session.email);
-        const latest = await requestJson("/.netlify/functions/portfolio-content");
-        if (!active) return;
-        setContent(latest);
+        try {
+          const latest = await requestJson("/.netlify/functions/portfolio-content");
+          if (!active) return;
+          setContent(latest);
+        } catch (contentErr) {
+          if (!active) return;
+          console.error("Could not load initial portfolio content:", contentErr);
+        }
         setStatus("signed-in");
       } catch (requestError) {
         if (!active) return;
@@ -214,9 +229,14 @@ function Admin() {
           throw new Error("Verify your admin email using the link Firebase sent, then sign in again.");
         }
         if (pendingGoogleCredential) {
-          const linked = await linkWithCredential(credential.user, pendingGoogleCredential);
+          const signedInEmail = credential.user.email?.trim().toLowerCase() || "";
+          const pendingEmail = email.trim().toLowerCase();
+          if (signedInEmail && pendingEmail && signedInEmail === pendingEmail) {
+            const linked = await linkWithCredential(credential.user, pendingGoogleCredential);
+            setPendingGoogleCredential(null);
+            return linked;
+          }
           setPendingGoogleCredential(null);
-          return linked;
         }
         return credential;
       },
@@ -256,10 +276,18 @@ function Admin() {
     setGoogleRedirectAvailable(false);
     try {
       await setPersistence(firebaseAuth, browserSessionPersistence);
-      sessionStorage.setItem(GOOGLE_REDIRECT_INTENT_KEY, "sign-in");
+      try {
+        sessionStorage.setItem(GOOGLE_REDIRECT_INTENT_KEY, "sign-in");
+      } catch {
+        // Proceed even if sessionStorage is unavailable.
+      }
       await signInWithRedirect(firebaseAuth, googleProvider);
     } catch (redirectError) {
-      sessionStorage.removeItem(GOOGLE_REDIRECT_INTENT_KEY);
+      try {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_INTENT_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
       setError(authErrorMessage(redirectError));
       setBusyAction("");
     }
@@ -507,8 +535,7 @@ function Admin() {
                 </label>
                 <label>
                   PASSWORD
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="current-password"
@@ -636,8 +663,7 @@ function Admin() {
                 {linkPasswordReady && (
                   <label>
                     NEW PASSWORD
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       autoComplete="new-password"
@@ -680,8 +706,7 @@ function Admin() {
                 </label>
                 <label>
                   PASSWORD
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="current-password"

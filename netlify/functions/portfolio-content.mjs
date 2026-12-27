@@ -9,6 +9,7 @@ import {
 
 const allowedVisuals = new Set(["assistant", "portfolio", "collaboration"]);
 const allowedMediaTypes = new Set(["image", "video", "audio", "document"]);
+const allowedCustomLayouts = new Set(["cards", "timeline", "tags"]);
 
 function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
@@ -111,7 +112,51 @@ export function validateContent(input) {
       const label = cleanText(tab?.label, 32);
       const notes = cleanText(tab?.notes, 2000);
       if (!id || !label) return null;
-      customTabs.push({ id, label, notes });
+
+      const eyebrow = cleanText(tab?.eyebrow, 40);
+      const heading = cleanText(tab?.heading, 80);
+      const description = cleanText(tab?.description, 400);
+      const layout = allowedCustomLayouts.has(tab?.layout) ? tab.layout : "cards";
+      const showInNav = tab?.showInNav !== false;
+
+      const items = [];
+      if (tab?.items !== undefined) {
+        if (!Array.isArray(tab.items) || tab.items.length > 24) return null;
+        for (const item of tab.items) {
+          if (!item || typeof item !== "object") return null;
+          const title = cleanText(item.title, 100);
+          if (!title) return null;
+          const imageUrl = cleanSafeUrl(item.imageUrl);
+          const linkUrl = cleanSafeUrl(item.linkUrl);
+          if (imageUrl === null || linkUrl === null) return null;
+          const cleanItem = {
+            title,
+            category: cleanText(item.category, 50),
+            subtitle: cleanText(item.subtitle, 100),
+            period: cleanText(item.period, 40),
+            description: cleanText(item.description, 800),
+            imageUrl,
+            mediaType: allowedMediaTypes.has(item.mediaType) ? item.mediaType : "image",
+            linkUrl,
+          };
+          if (typeof item.fileName === "string" && item.fileName.trim()) {
+            cleanItem.fileName = cleanText(item.fileName, 100);
+          }
+          items.push(cleanItem);
+        }
+      }
+
+      customTabs.push({
+        id,
+        label,
+        eyebrow,
+        heading,
+        description,
+        layout,
+        showInNav,
+        notes,
+        items,
+      });
     }
   }
 
@@ -351,7 +396,7 @@ export function createPortfolioContentHandler({ getStore: getStoreProvider = get
     if (!config || !getSession(event, config.sessionSecret)) {
       return jsonResponse(401, { error: "Sign in to update portfolio content." });
     }
-    if (!event.body || event.body.length > 96000) {
+    if (!event.body || Buffer.byteLength(event.body, "utf8") > 256000) {
       return jsonResponse(400, { error: "Portfolio content is empty or too large." });
     }
 

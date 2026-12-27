@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import CommandCenter from "./CommandCenter.jsx";
+import CustomSection from "./CustomSection.jsx";
 import InboxModal from "./InboxModal.jsx";
 import ProjectDetailModal from "./ProjectDetailModal.jsx";
 import ProjectModal from "./ProjectModal.jsx";
@@ -99,6 +100,11 @@ export default function PortfolioSite({
   const [inboxError, setInboxError] = useState("");
 
   const [signingOut, setSigningOut] = useState(false);
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (initialContent) {
@@ -125,8 +131,10 @@ export default function PortfolioSite({
 
   const showToast = useCallback((message) => {
     setToast(message);
-    window.setTimeout(() => {
-      setToast((curr) => (curr === message ? "" : curr));
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast("");
+      toastTimerRef.current = null;
     }, 3200);
   }, []);
 
@@ -139,6 +147,10 @@ export default function PortfolioSite({
         credentials: "same-origin",
         cache: "no-store",
       });
+      if (response.status === 401 && onSignedOut) {
+        onSignedOut();
+        return;
+      }
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.error || "Could not load inbox.");
@@ -203,6 +215,7 @@ export default function PortfolioSite({
         throw new Error(result.error || `Save failed (${response.status}).`);
       }
       setContent(result.content);
+      setDetailModal({ open: false, index: -1, categoryName: "" });
       setCommandOpen(false);
       showToast("Global portfolio state applied and published.");
     } catch (error) {
@@ -316,9 +329,20 @@ export default function PortfolioSite({
   const yearsNumber = content.identity?.yearsNumber || "01";
   const yearsLabel = content.identity?.yearsLabel || "CURIOUS MIND";
   const categories = Array.isArray(content.categories) ? content.categories : [];
+  const customTabs = Array.isArray(content.customTabs) ? content.customTabs : [];
+  const navCustomTabs = customTabs.filter((tab) => tab?.id && tab?.label && tab.showInNav !== false);
   const socials = Array.isArray(content.socials)
     ? content.socials.filter((item) => item?.name && item?.url)
     : [];
+
+  useEffect(() => {
+    if (
+      selectedCategory !== "ALL" &&
+      !categories.some((cat) => cat.name === selectedCategory)
+    ) {
+      setSelectedCategory("ALL");
+    }
+  }, [categories, selectedCategory]);
 
   const matchesCategoryRules = (project, category) => {
     const rules = (category.filterTags ?? []).map((t) => t.trim().toUpperCase()).filter(Boolean);
@@ -449,6 +473,7 @@ export default function PortfolioSite({
 
   const handleDeleteProject = async (projectIndex, projectTitle) => {
     if (!window.confirm(`Delete "${projectTitle}" from the archive?`)) return;
+    setDetailModal({ open: false, index: -1, categoryName: "" });
     const nextProjects = content.projects.filter((_, idx) => idx !== projectIndex);
     await persistProjects(nextProjects, "Project deleted.");
   };
@@ -479,6 +504,11 @@ export default function PortfolioSite({
             <a href="#projects" onClick={closeMenu}>PROJECTS</a>
             <a href="#journey" onClick={closeMenu}>JOURNEY</a>
             <a href="#expertise" onClick={closeMenu}>EXPERTISE</a>
+            {navCustomTabs.map((tab) => (
+              <a key={tab.id} href={`#section-${tab.id}`} onClick={closeMenu}>
+                {tab.label.toUpperCase()}
+              </a>
+            ))}
             <a href="#contact" onClick={closeMenu}>BROADCAST</a>
           </nav>
 
@@ -844,9 +874,19 @@ export default function PortfolioSite({
           </div>
         </section>
 
+        {customTabs.map((tab, idx) => (
+          <CustomSection
+            key={tab.id}
+            tab={tab}
+            sectionNumber={5 + idx}
+            isAdmin={isAdmin}
+            onEdit={(tabId) => openCommandCenter(tabId)}
+          />
+        ))}
+
         <section className="contact section-shell" id="contact">
           <div className="contact-heading">
-            <p className="eyebrow">05 — YOUR TURN</p>
+            <p className="eyebrow">{String(5 + customTabs.length).padStart(2, "0")} — YOUR TURN</p>
             <h2>Have something<br /><span>in mind?</span></h2>
             <p className="section-intro">
               A project, a question, or just want to say hello? Send a note and

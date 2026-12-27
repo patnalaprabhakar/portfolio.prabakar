@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { usePortfolioMediaUrl } from "./PortfolioMedia.jsx";
+import { usePortfolioMediaState } from "./PortfolioMedia.jsx";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -12,11 +12,12 @@ function formatTime(seconds) {
 }
 
 export default function VideoPlayer({ src, autoPlay = true, className = "" }) {
-  const mediaUrl = usePortfolioMediaUrl(src);
+  const { url: mediaUrl, error: loadError } = usePortfolioMediaState(src);
   const containerRef = useRef(null);
   const videoRef = useRef(null);
 
   const [playing, setPlaying] = useState(false);
+  const [playError, setPlayError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -27,6 +28,7 @@ export default function VideoPlayer({ src, autoPlay = true, className = "" }) {
 
   useEffect(() => {
     setPlaying(false);
+    setPlayError("");
     setCurrentTime(0);
     setDuration(0);
   }, [mediaUrl]);
@@ -51,7 +53,7 @@ export default function VideoPlayer({ src, autoPlay = true, className = "" }) {
   useEffect(() => {
     const onKeyDown = (event) => {
       const tag = event.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A") return;
       const video = videoRef.current;
       if (!video) return;
 
@@ -167,9 +169,13 @@ export default function VideoPlayer({ src, autoPlay = true, className = "" }) {
             playsInline
             preload="auto"
             loop={loop}
-            onPlay={() => setPlaying(true)}
+            onPlay={() => {
+              setPlaying(true);
+              setPlayError("");
+            }}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
+            onError={() => setPlayError("Could not decode or play this video file.")}
             onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
             onLoadedMetadata={(e) => {
               setDuration(e.currentTarget.duration || 0);
@@ -183,6 +189,8 @@ export default function VideoPlayer({ src, autoPlay = true, className = "" }) {
               setMuted(e.currentTarget.muted);
             }}
           />
+        ) : loadError || playError ? (
+          <div className="vp-loading">{loadError || playError}</div>
         ) : (
           <div className="vp-loading">Loading video...</div>
         )}

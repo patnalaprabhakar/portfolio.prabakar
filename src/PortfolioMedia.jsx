@@ -1,15 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 
-export function usePortfolioMediaUrl(source) {
-  const [url, setUrl] = useState(source || "");
+export function usePortfolioMediaState(source) {
+  const [state, setState] = useState({
+    url: source && !source.startsWith("/.netlify/functions/portfolio-media?id=") ? source : "",
+    loading: Boolean(source && source.startsWith("/.netlify/functions/portfolio-media?id=")),
+    error: "",
+  });
 
   useEffect(() => {
     if (!source) {
-      setUrl("");
+      setState({ url: "", loading: false, error: "" });
       return;
     }
     if (!source.startsWith("/.netlify/functions/portfolio-media?id=")) {
-      setUrl(source);
+      setState({ url: source, loading: false, error: "" });
       return;
     }
 
@@ -43,13 +47,20 @@ export function usePortfolioMediaUrl(source) {
         }
         if (active) {
           objectUrl = URL.createObjectURL(new Blob(parts, { type: contentType }));
-          setUrl(objectUrl);
+          setState({ url: objectUrl, loading: false, error: "" });
         }
       } catch (error) {
         console.error("Could not load portfolio media:", error);
+        if (active) {
+          setState({
+            url: "",
+            loading: false,
+            error: error instanceof Error ? error.message : "Could not load media.",
+          });
+        }
       }
     };
-    setUrl("");
+    setState({ url: "", loading: true, error: "" });
     load();
     return () => {
       active = false;
@@ -57,7 +68,11 @@ export function usePortfolioMediaUrl(source) {
     };
   }, [source]);
 
-  return url;
+  return state;
+}
+
+export function usePortfolioMediaUrl(source) {
+  return usePortfolioMediaState(source).url;
 }
 
 export default function PortfolioMedia({ as = "img", src, ...props }) {
@@ -75,9 +90,10 @@ function formatMediaTime(seconds) {
 }
 
 export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = false }) {
-  const url = usePortfolioMediaUrl(src);
+  const { url, error: loadError } = usePortfolioMediaState(src);
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [playError, setPlayError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -100,7 +116,7 @@ export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = fa
   useEffect(() => {
     const onKeyDown = (event) => {
       const tag = event.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A") return;
       const audio = audioRef.current;
       if (!audio) return;
       if (event.code === "Space" || event.key === "k" || event.key === "K") {
@@ -194,9 +210,13 @@ export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = fa
             preload="auto"
             src={url}
             loop={loop}
-            onPlay={() => setPlaying(true)}
+            onPlay={() => {
+              setPlaying(true);
+              setPlayError("");
+            }}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
+            onError={() => setPlayError("Could not play this audio file.")}
             onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
             onLoadedMetadata={(e) => {
               setDuration(e.currentTarget.duration || 0);
@@ -285,7 +305,10 @@ export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = fa
               </div>
             </div>
           </div>
+          {playError && <p className="cc-error" style={{ margin: "12px 24px 0" }}>{playError}</p>}
         </>
+      ) : loadError ? (
+        <p className="cc-error" style={{ margin: "0 24px 24px" }}>{loadError}</p>
       ) : (
         <p className="media-audio-loading" style={{ paddingBottom: 24 }}>Loading audio...</p>
       )}
@@ -294,7 +317,7 @@ export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = fa
 }
 
 export function PortfolioDocumentViewer({ src, title = "Document" }) {
-  const url = usePortfolioMediaUrl(src);
+  const { url, error } = usePortfolioMediaState(src);
   return (
     <div className="media-doc-card" onClick={(event) => event.stopPropagation()}>
       <div className="media-doc-header">
@@ -310,8 +333,10 @@ export function PortfolioDocumentViewer({ src, title = "Document" }) {
       </div>
       {url ? (
         <iframe className="media-document-preview" src={url} title={title} />
+      ) : error ? (
+        <p className="cc-error" style={{ margin: 20 }}>{error}</p>
       ) : (
-        <p className="media-audio-loading">Loading document...</p>
+        <p className="media-audio-loading" style={{ padding: 20 }}>Loading document...</p>
       )}
     </div>
   );

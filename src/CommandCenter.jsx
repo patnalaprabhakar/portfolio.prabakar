@@ -1,5 +1,58 @@
 import React, { useEffect, useState } from "react";
 import MediaUploadField from "./MediaUploadField.jsx";
+import PasswordInput from "./PasswordInput.jsx";
+
+const CUSTOM_TAB_PRESETS = [
+  {
+    label: "Certifications",
+    eyebrow: "CREDENTIALS",
+    heading: "Certifications",
+    description: "Verified credentials, courses, and professional certifications.",
+    layout: "cards",
+  },
+  {
+    label: "Awards",
+    eyebrow: "RECOGNITION",
+    heading: "Awards & Honors",
+    description: "Notable recognitions and milestones across my work.",
+    layout: "timeline",
+  },
+  {
+    label: "Education",
+    eyebrow: "ACADEMICS",
+    heading: "Education",
+    description: "Academic background and foundational training.",
+    layout: "timeline",
+  },
+  {
+    label: "Testimonials",
+    eyebrow: "KIND WORDS",
+    heading: "Testimonials",
+    description: "Feedback from teams, mentors, and collaborators.",
+    layout: "cards",
+  },
+  {
+    label: "Achievements",
+    eyebrow: "HIGHLIGHTS",
+    heading: "Achievements",
+    description: "Key achievements grouped by focus area.",
+    layout: "tags",
+  },
+];
+
+function isValidOptionalUrl(value, allowMailAndTel = false) {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed || trimmed.startsWith("/")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    const allowed = allowMailAndTel
+      ? ["https:", "http:", "mailto:", "tel:"]
+      : ["https:", "http:"];
+    return allowed.includes(parsed.protocol);
+  } catch {
+    return false;
+  }
+}
 
 const SYSTEM_TABS = [
   { id: "identity", label: "Identity" },
@@ -176,16 +229,29 @@ export default function CommandCenter({
   };
 
   // Custom tabs (Panels)
-  const addCustomTab = () => {
+  const addCustomTab = (preset = null) => {
     if (customTabs.length >= 6) return;
-    const id = `custom_${Date.now().toString(36)}`;
+    const baseSlug = (preset?.label || "custom")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    const id = `${baseSlug || "custom"}_${Date.now().toString(36)}`;
+    const newTab = {
+      id,
+      label: preset?.label || "New Tab",
+      eyebrow: preset?.eyebrow || "",
+      heading: preset?.heading || preset?.label || "New Section",
+      description: preset?.description || "",
+      layout: preset?.layout || "cards",
+      showInNav: true,
+      notes: "",
+      items: [],
+    };
     setDraft((curr) => ({
       ...curr,
-      customTabs: [
-        ...(curr.customTabs ?? []),
-        { id, label: "New Tab", notes: "" },
-      ],
+      customTabs: [...(curr.customTabs ?? []), newTab],
     }));
+    setActiveTab(id);
   };
 
   const updateCustomTab = (index, field, value) => {
@@ -194,6 +260,82 @@ export default function CommandCenter({
       customTabs: (curr.customTabs ?? []).map((tab, i) =>
         i === index ? { ...tab, [field]: value } : tab,
       ),
+    }));
+  };
+
+  const addCustomTabItem = (tabIndex) => {
+    setDraft((curr) => ({
+      ...curr,
+      customTabs: (curr.customTabs ?? []).map((tab, i) => {
+        if (i !== tabIndex) return tab;
+        const items = Array.isArray(tab.items) ? tab.items : [];
+        if (items.length >= 24) return tab;
+        return {
+          ...tab,
+          items: [
+            ...items,
+            {
+              title: "",
+              category: "",
+              subtitle: "",
+              period: "",
+              description: "",
+              imageUrl: "",
+              mediaType: "image",
+              linkUrl: "",
+              fileName: "",
+            },
+          ],
+        };
+      }),
+    }));
+  };
+
+  const updateCustomTabItem = (tabIndex, itemIndex, field, value) => {
+    setDraft((curr) => ({
+      ...curr,
+      customTabs: (curr.customTabs ?? []).map((tab, i) => {
+        if (i !== tabIndex) return tab;
+        return {
+          ...tab,
+          items: (tab.items ?? []).map((item, j) =>
+            j === itemIndex ? { ...item, [field]: value } : item,
+          ),
+        };
+      }),
+    }));
+  };
+
+  const duplicateCustomTabItem = (tabIndex, itemIndex) => {
+    setDraft((curr) => ({
+      ...curr,
+      customTabs: (curr.customTabs ?? []).map((tab, i) => {
+        if (i !== tabIndex) return tab;
+        const items = Array.isArray(tab.items) ? [...tab.items] : [];
+        if (!items[itemIndex] || items.length >= 24) return tab;
+        items.splice(itemIndex + 1, 0, structuredClone(items[itemIndex]));
+        return { ...tab, items };
+      }),
+    }));
+  };
+
+  const moveCustomTabItem = (tabIndex, from, to) => {
+    setDraft((curr) => ({
+      ...curr,
+      customTabs: (curr.customTabs ?? []).map((tab, i) => {
+        if (i !== tabIndex) return tab;
+        return { ...tab, items: moveItem(tab.items ?? [], from, to) };
+      }),
+    }));
+  };
+
+  const removeCustomTabItem = (tabIndex, itemIndex) => {
+    setDraft((curr) => ({
+      ...curr,
+      customTabs: (curr.customTabs ?? []).map((tab, i) => {
+        if (i !== tabIndex) return tab;
+        return { ...tab, items: (tab.items ?? []).filter((_, j) => j !== itemIndex) };
+      }),
     }));
   };
 
@@ -299,6 +441,30 @@ export default function CommandCenter({
         filterTags: cat.filterTags.map((t) => t.trim()).filter(Boolean),
       })),
       socials: socials.filter((s) => s.name.trim()),
+      customTabs: customTabs.map((tab) => ({
+        ...tab,
+        label: (tab.label ?? "").trim(),
+        eyebrow: (tab.eyebrow ?? "").trim(),
+        heading: (tab.heading ?? "").trim(),
+        description: (tab.description ?? "").trim(),
+        layout:
+          tab.layout === "timeline" || tab.layout === "tags" ? tab.layout : "cards",
+        showInNav: tab.showInNav !== false,
+        notes: (tab.notes ?? "").trim(),
+        items: (Array.isArray(tab.items) ? tab.items : []).map((item) => ({
+          ...item,
+          title: (item.title ?? "").trim(),
+          category: (item.category ?? "").trim(),
+          subtitle: (item.subtitle ?? "").trim(),
+          period: (item.period ?? "").trim(),
+          description: (item.description ?? "").trim(),
+          imageUrl: (item.imageUrl ?? "").trim(),
+          linkUrl: (item.linkUrl ?? "").trim(),
+          mediaType: ["image", "video", "audio", "document"].includes(item.mediaType)
+            ? item.mediaType
+            : "image",
+        })),
+      })),
     };
 
     if (sanitized.journey.some((j) => j.achievements.length === 0)) {
@@ -310,6 +476,32 @@ export default function CommandCenter({
       setActiveTab("skills");
       setLocalError("Each skill module needs at least one skill.");
       return;
+    }
+    for (const s of sanitized.socials) {
+      if (!isValidOptionalUrl(s.url, true)) {
+        setActiveTab("contact");
+        setLocalError(`Social link for "${s.name}" must start with https://, http://, mailto:, or tel:.`);
+        return;
+      }
+    }
+    for (const tab of sanitized.customTabs) {
+      if (!tab.label) {
+        setActiveTab(tab.id);
+        setLocalError("Give each custom tab a label.");
+        return;
+      }
+      for (const item of tab.items) {
+        if (!item.title) {
+          setActiveTab(tab.id);
+          setLocalError(`Every entry in "${tab.label}" needs a title.`);
+          return;
+        }
+        if (!isValidOptionalUrl(item.linkUrl)) {
+          setActiveTab(tab.id);
+          setLocalError(`Link URL for "${item.title}" in "${tab.label}" must start with https:// or http://.`);
+          return;
+        }
+      }
     }
     await onSave(sanitized);
   };
@@ -400,25 +592,33 @@ export default function CommandCenter({
               {passwordMessage && <p className="admin-success" role="status">{passwordMessage}</p>}
               <label className="cc-field">
                 <span>CURRENT PASSWORD</span>
-                <input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+                <PasswordInput autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
               </label>
               <label className="cc-field">
                 <span>NEW PASSWORD</span>
-                <input type="password" autoComplete="new-password" minLength="6" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+                <PasswordInput autoComplete="new-password" minLength={6} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
               </label>
               <label className="cc-field">
                 <span>CONFIRM NEW PASSWORD</span>
-                <input type="password" autoComplete="new-password" minLength="6" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+                <PasswordInput autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
               </label>
               <button
                 type="button"
                 className="cc-btn-apply"
-                disabled={passwordBusy || !currentPassword || !newPassword || !confirmPassword}
+                disabled={passwordBusy || !currentPassword || !newPassword || !confirmPassword || !onChangePassword}
                 onClick={async () => {
                   setPasswordError("");
                   setPasswordMessage("");
+                  if (newPassword.length < 6) {
+                    setPasswordError("Choose a new password with at least 6 characters.");
+                    return;
+                  }
                   if (newPassword !== confirmPassword) {
                     setPasswordError("The new password and confirmation do not match.");
+                    return;
+                  }
+                  if (!onChangePassword) {
+                    setPasswordError("Password updates are unavailable in this session.");
                     return;
                   }
                   setPasswordBusy(true);
@@ -736,11 +936,26 @@ export default function CommandCenter({
                   <button
                     type="button"
                     className="cc-emerald-pill-btn"
-                    onClick={addCustomTab}
+                    onClick={() => addCustomTab()}
                     disabled={customTabs.length >= 6}
                   >
                     + ADD TAB
                   </button>
+                </div>
+
+                <div className="cc-preset-row">
+                  <span className="cc-preset-label">QUICK ADD:</span>
+                  {CUSTOM_TAB_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className="cc-chip-btn"
+                      disabled={customTabs.length >= 6}
+                      onClick={() => addCustomTab(preset)}
+                    >
+                      + {preset.label.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="cc-tab-manager-list">
@@ -1102,35 +1317,228 @@ export default function CommandCenter({
             </div>
           )}
 
-          {/* ===== CUSTOM TABS (created in PANELS) ===== */}
-          {activeCustomTabIndex >= 0 && (
-            <div className="cc-panel">
-              <label className="cc-field">
-                <span>TAB LABEL</span>
-                <input
-                  type="text"
-                  value={customTabs[activeCustomTabIndex].label}
-                  onChange={(e) =>
-                    updateCustomTab(activeCustomTabIndex, "label", e.target.value)
-                  }
-                  maxLength="32"
-                  required
-                />
-              </label>
-              <label className="cc-field">
-                <span>CUSTOM NOTES / CONTENT</span>
-                <textarea
-                  rows="8"
-                  value={customTabs[activeCustomTabIndex].notes ?? ""}
-                  onChange={(e) =>
-                    updateCustomTab(activeCustomTabIndex, "notes", e.target.value)
-                  }
-                  placeholder="Write notes, links, or structured copy for this custom panel..."
-                  maxLength="2000"
-                />
-              </label>
-            </div>
-          )}
+          {/* ===== CUSTOM TABS (created in PANELS — live sections on the portfolio!) ===== */}
+          {activeCustomTabIndex >= 0 && (() => {
+            const tab = customTabs[activeCustomTabIndex];
+            const items = Array.isArray(tab.items) ? tab.items : [];
+            return (
+              <div className="cc-panel">
+                <div className="cc-node-card">
+                  <p className="cc-section-kicker">LIVE SECTION SETTINGS</p>
+                  <p className="cc-helper">
+                    This tab publishes directly as a real section on your live portfolio (with optional header navigation and automatic category filters).
+                  </p>
+                  <div className="cc-grid-2">
+                    <label className="cc-field">
+                      <span>TAB &amp; NAV LABEL</span>
+                      <input
+                        type="text"
+                        value={tab.label}
+                        onChange={(e) => updateCustomTab(activeCustomTabIndex, "label", e.target.value)}
+                        placeholder="e.g., Certifications"
+                        maxLength="32"
+                        required
+                      />
+                    </label>
+                    <label className="cc-field">
+                      <span>SECTION HEADING</span>
+                      <input
+                        type="text"
+                        value={tab.heading ?? ""}
+                        onChange={(e) => updateCustomTab(activeCustomTabIndex, "heading", e.target.value)}
+                        placeholder={tab.label || "Section Heading"}
+                        maxLength="80"
+                      />
+                    </label>
+                  </div>
+                  <div className="cc-grid-3">
+                    <label className="cc-field">
+                      <span>EYEBROW KICKER</span>
+                      <input
+                        type="text"
+                        value={tab.eyebrow ?? ""}
+                        onChange={(e) => updateCustomTab(activeCustomTabIndex, "eyebrow", e.target.value)}
+                        placeholder="e.g., CREDENTIALS"
+                        maxLength="40"
+                      />
+                    </label>
+                    <label className="cc-field">
+                      <span>DISPLAY LAYOUT</span>
+                      <select
+                        value={tab.layout || "cards"}
+                        onChange={(e) => updateCustomTab(activeCustomTabIndex, "layout", e.target.value)}
+                      >
+                        <option value="cards">Cards Grid</option>
+                        <option value="timeline">Timeline Rows</option>
+                        <option value="tags">Grouped Chips</option>
+                      </select>
+                    </label>
+                    <label className="cc-checkbox-field">
+                      <input
+                        type="checkbox"
+                        checked={tab.showInNav !== false}
+                        onChange={(e) => updateCustomTab(activeCustomTabIndex, "showInNav", e.target.checked)}
+                      />
+                      <span>SHOW IN HEADER NAV</span>
+                    </label>
+                  </div>
+                  <label className="cc-field">
+                    <span>SECTION INTRO (OPTIONAL)</span>
+                    <textarea
+                      rows="2"
+                      value={tab.description ?? ""}
+                      onChange={(e) => updateCustomTab(activeCustomTabIndex, "description", e.target.value)}
+                      placeholder="Short introduction shown beside this section heading..."
+                      maxLength="400"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  className="cc-dashed-add"
+                  onClick={() => addCustomTabItem(activeCustomTabIndex)}
+                  disabled={items.length >= 24}
+                >
+                  + ADD {tab.label.toUpperCase()} ENTRY ({items.length} / 24)
+                </button>
+
+                {items.map((item, itemIdx) => (
+                  <div className="cc-node-card" key={itemIdx}>
+                    <div className="cc-node-actions">
+                      <button
+                        type="button"
+                        className="cc-circle-btn is-muted"
+                        onClick={() => moveCustomTabItem(activeCustomTabIndex, itemIdx, itemIdx - 1)}
+                        disabled={itemIdx === 0}
+                        aria-label="Move entry up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="cc-circle-btn is-muted"
+                        onClick={() => moveCustomTabItem(activeCustomTabIndex, itemIdx, itemIdx + 1)}
+                        disabled={itemIdx === items.length - 1}
+                        aria-label="Move entry down"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="cc-circle-btn is-emerald"
+                        onClick={() => duplicateCustomTabItem(activeCustomTabIndex, itemIdx)}
+                        disabled={items.length >= 24}
+                        aria-label="Duplicate entry"
+                      >
+                        ✦
+                      </button>
+                      <button
+                        type="button"
+                        className="cc-circle-btn is-danger"
+                        onClick={() => removeCustomTabItem(activeCustomTabIndex, itemIdx)}
+                        aria-label="Remove entry"
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    <div className="cc-grid-2">
+                      <label className="cc-field">
+                        <span>TITLE</span>
+                        <input
+                          type="text"
+                          value={item.title ?? ""}
+                          onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "title", e.target.value)}
+                          placeholder="e.g., AWS Cloud Practitioner"
+                          maxLength="100"
+                          required
+                        />
+                      </label>
+                      <label className="cc-field">
+                        <span>CATEGORY (CREATES FILTER PILLS)</span>
+                        <input
+                          type="text"
+                          value={item.category ?? ""}
+                          onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "category", e.target.value)}
+                          placeholder="e.g., Cloud, Design, AI"
+                          maxLength="50"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="cc-grid-2">
+                      <label className="cc-field">
+                        <span>ISSUER / ORGANIZATION / SUBTITLE</span>
+                        <input
+                          type="text"
+                          value={item.subtitle ?? ""}
+                          onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "subtitle", e.target.value)}
+                          placeholder="e.g., Amazon Web Services"
+                          maxLength="100"
+                        />
+                      </label>
+                      <label className="cc-field">
+                        <span>DATE / PERIOD</span>
+                        <input
+                          type="text"
+                          value={item.period ?? ""}
+                          onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "period", e.target.value)}
+                          placeholder="e.g., 2026"
+                          maxLength="40"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="cc-field">
+                      <span>DESCRIPTION</span>
+                      <textarea
+                        rows="2"
+                        value={item.description ?? ""}
+                        onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "description", e.target.value)}
+                        placeholder="Short details about this certification, award, or entry..."
+                        maxLength="800"
+                      />
+                    </label>
+
+                    <label className="cc-field">
+                      <span>CREDENTIAL / EXTERNAL LINK URL (OPTIONAL)</span>
+                      <input
+                        type="text"
+                        value={item.linkUrl ?? ""}
+                        onChange={(e) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "linkUrl", e.target.value)}
+                        placeholder="https://..."
+                        maxLength="500"
+                      />
+                    </label>
+
+                    <MediaUploadField
+                      label="ATTACH FILE (CERTIFICATE PDF, IMAGE, VIDEO, OR MP3)"
+                      kind="media"
+                      value={item.imageUrl ?? ""}
+                      mediaType={item.mediaType || "image"}
+                      onChange={(url) => updateCustomTabItem(activeCustomTabIndex, itemIdx, "imageUrl", url)}
+                      onMediaTypeChange={(mediaType) =>
+                        updateCustomTabItem(activeCustomTabIndex, itemIdx, "mediaType", mediaType)
+                      }
+                      onUploadingChange={setMediaUploading}
+                    />
+                  </div>
+                ))}
+
+                <label className="cc-field">
+                  <span>ADDITIONAL NOTES / TEXT (OPTIONAL)</span>
+                  <textarea
+                    rows="3"
+                    value={tab.notes ?? ""}
+                    onChange={(e) => updateCustomTab(activeCustomTabIndex, "notes", e.target.value)}
+                    placeholder="Optional notes shown beneath this section on your portfolio..."
+                    maxLength="2000"
+                  />
+                </label>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="cc-footer">

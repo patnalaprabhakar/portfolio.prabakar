@@ -3299,6 +3299,194 @@ button.media-upload-current {
   border: 0;
   background: #fff;
 }
+
+/* Password visibility toggle */
+.pw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.pw-input-wrap input {
+  width: 100%;
+  padding-right: 46px !important;
+}
+.pw-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.pw-toggle-btn:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.pw-toggle-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Command Center custom tab presets & checkbox */
+.cc-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cc-preset-label {
+  font: 700 9px/1 "DM Sans", sans-serif;
+  letter-spacing: 1.4px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-right: 4px;
+}
+.cc-checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: end;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.85);
+  font: 700 10px/1.2 "DM Sans", sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.cc-checkbox-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+/* Custom live portfolio sections */
+.custom-section-head-right {
+  display: grid;
+  justify-items: end;
+  gap: 14px;
+}
+.custom-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 24px;
+}
+.custom-item-card {
+  cursor: default;
+}
+.custom-card-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: #11131a;
+  overflow: hidden;
+  cursor: pointer;
+}
+.custom-card-media > img,
+.custom-card-media > video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 320ms ease;
+}
+.custom-card-media:hover > img,
+.custom-card-media:hover > video {
+  transform: scale(1.03);
+}
+.custom-item-subtitle {
+  margin: -4px 0 8px !important;
+  color: #60a5fa !important;
+  font: 600 12px/1.4 "DM Sans", sans-serif !important;
+  letter-spacing: 0.4px;
+}
+.custom-inline-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #60a5fa;
+  font: 700 10px/1 "DM Sans", sans-serif;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+}
+.custom-inline-action:hover {
+  color: #93c5fd;
+  text-decoration: underline;
+}
+.custom-timeline-body {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.custom-timeline-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.custom-chip-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 14px;
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.1);
+  color: #dbeafe;
+  font: 600 12px/1 "DM Sans", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.custom-chip-link:hover {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.65);
+}
+.custom-section-notes {
+  margin-top: 24px;
+  padding: 20px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  color: rgba(255, 255, 255, 0.78);
+  font: 400 15px/1.65 "DM Sans", sans-serif;
+}
+.custom-section-notes p {
+  margin: 0 0 10px;
+}
+.custom-section-notes p:last-child {
+  margin-bottom: 0;
+}
+
+/* Keep header nav tidy when custom sections add extra links */
+.main-nav {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@media (max-width: 960px) {
+  .custom-section-head-right {
+    justify-items: start;
+  }
+}
 .pd-body {
   display: grid;
   grid-template-columns: 1.55fr 0.65fr;

@@ -260,6 +260,55 @@ test("portfolio content GET preserves an empty projects archive instead of resto
   assert.deepEqual(JSON.parse(response.body).projects, []);
 });
 
+test("portfolio content validation accepts structured customTabs sections and rejects unsafe URLs", () => {
+  const certTab = {
+    id: "certifications_1",
+    label: "Certifications",
+    eyebrow: "CREDENTIALS",
+    heading: "Certifications",
+    description: "Verified credentials.",
+    layout: "cards",
+    showInNav: true,
+    notes: "Updated regularly.",
+    items: [
+      {
+        title: "AWS Cloud Practitioner",
+        category: "Cloud",
+        subtitle: "Amazon Web Services",
+        period: "2026",
+        description: "Foundational cloud certification.",
+        imageUrl: "/.netlify/functions/portfolio-media?id=22222222-2222-4222-8222-222222222222",
+        mediaType: "document",
+        linkUrl: "https://aws.amazon.com/certification/",
+      },
+    ],
+  };
+  const valid = validateContent({ ...defaultPortfolioContent, customTabs: [certTab] });
+  assert.equal(valid.customTabs.length, 1);
+  assert.equal(valid.customTabs[0].label, "Certifications");
+  assert.equal(valid.customTabs[0].layout, "cards");
+  assert.equal(valid.customTabs[0].items[0].category, "Cloud");
+  assert.equal(valid.customTabs[0].items[0].mediaType, "document");
+
+  const unsafe = validateContent({
+    ...defaultPortfolioContent,
+    customTabs: [
+      {
+        ...certTab,
+        items: [{ ...certTab.items[0], linkUrl: "javascript:alert(1)" }],
+      },
+    ],
+  });
+  assert.equal(unsafe, null);
+
+  const legacy = validateContent({
+    ...defaultPortfolioContent,
+    customTabs: [{ id: "notes_1", label: "Notes", notes: "Hello" }],
+  });
+  assert.equal(legacy.customTabs[0].layout, "cards");
+  assert.deepEqual(legacy.customTabs[0].items, []);
+});
+
 test("portfolio content validation accepts multi-image project galleries and rejects invalid ones", () => {
   const validGallery = [
     { url: "/.netlify/functions/portfolio-media?id=11111111-1111-4111-8111-111111111111", mediaType: "image" },
