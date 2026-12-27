@@ -2348,7 +2348,8 @@ button.media-upload-current {
   background: linear-gradient(180deg, rgba(5, 6, 9, 0.22) 0%, transparent 45%, rgba(5, 6, 9, 0.28) 100%);
   pointer-events: none;
 }
-.archive-card-media > img {
+.archive-card-media > img,
+.archive-card-media > video {
   width: 100%;
   height: 100%;
   display: block;
@@ -2356,7 +2357,8 @@ button.media-upload-current {
   object-position: center;
   transition: transform 360ms ease;
 }
-.archive-entry-card:hover .archive-card-media > img {
+.archive-entry-card:hover .archive-card-media > img,
+.archive-entry-card:hover .archive-card-media > video {
   transform: scale(1.035);
 }
 .archive-card-media .project-visual {
@@ -2370,6 +2372,21 @@ button.media-upload-current {
 }
 .archive-card-media .visual-index {
   display: none;
+}
+.archive-video-badge {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  bottom: 14px;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.78);
+  color: #ffffff;
+  font: 700 9px/1 "DM Sans", sans-serif;
+  letter-spacing: 1.2px;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 .archive-card-actions {
   position: absolute;
@@ -2731,6 +2748,9 @@ button.media-upload-current {
   font: 800 clamp(30px, 4.4vw, 48px)/1.05 "Manrope", sans-serif;
   letter-spacing: -0.03em;
 }
+.pd-hero.is-expandable {
+  cursor: pointer;
+}
 .pd-full-image-btn {
   margin-top: 14px;
   padding: 10px 14px;
@@ -2742,6 +2762,9 @@ button.media-upload-current {
   font: 700 9px/1 "DM Sans", sans-serif;
   letter-spacing: 1.2px;
 }
+.pd-full-image-btn.is-video-btn {
+  cursor: pointer;
+}
 .pd-full-image-backdrop {
   position: fixed;
   z-index: 1300;
@@ -2751,13 +2774,20 @@ button.media-upload-current {
   padding: 32px;
   background: rgba(0,0,0,.96);
 }
-.pd-full-image-backdrop img {
-  max-width: 100%;
+.pd-full-image-backdrop img,
+.pd-full-image-backdrop video {
+  max-width: min(1280px, 100%);
   max-height: 100%;
   object-fit: contain;
+  border-radius: 8px;
+}
+.pd-full-image-backdrop video {
+  width: 100%;
+  background: #000;
 }
 .pd-full-image-close {
   position: absolute;
+  z-index: 2;
   top: 20px;
   right: 24px;
   padding: 11px 16px;
@@ -2768,6 +2798,16 @@ button.media-upload-current {
   cursor: pointer;
   font: 700 10px "DM Sans", sans-serif;
   letter-spacing: 1px;
+}
+.pd-view-btn-secondary {
+  margin-top: 10px;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.2);
+  color: #e5e7eb;
+}
+.pd-view-btn-secondary:hover {
+  border-color: rgba(255,255,255,.45);
+  background: rgba(255,255,255,.06);
 }
 .pd-body {
   display: grid;

@@ -659,6 +659,11 @@ export default function PortfolioSite({
                           ) : (
                             <ProjectVisual variant={project.visual} />
                           )}
+                          {project.imageUrl && project.mediaType === "video" && (
+                            <span className="archive-video-badge" aria-label="Video project">
+                              ▶ VIDEO
+                            </span>
+                          )}
                           {isAdmin && (
                             <div className="archive-card-actions">
                               <button

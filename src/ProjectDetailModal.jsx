@@ -10,12 +10,25 @@ export default function ProjectDetailModal({
   onCurate,
   ProjectVisual,
 }) {
-  const [fullImageOpen, setFullImageOpen] = useState(false);
+  const [fullMediaOpen, setFullMediaOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setFullMediaOpen(false);
+      return;
+    }
+    setFullMediaOpen(false);
+  }, [open, project?.imageUrl]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (fullMediaOpen) {
+        setFullMediaOpen(false);
+        return;
+      }
+      onClose();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -24,21 +37,14 @@ export default function ProjectDetailModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!fullImageOpen) return;
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setFullImageOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [fullImageOpen]);
+  }, [open, fullMediaOpen, onClose]);
 
   if (!open || !project) return null;
 
   const badgeLabel = (project.type || categoryName || "PROJECT").toUpperCase();
   const hasLink = Boolean(project.linkUrl);
+  const isVideo = Boolean(project.imageUrl) && project.mediaType === "video";
+  const isImage = Boolean(project.imageUrl) && project.mediaType !== "video";
 
   return (
     <div
@@ -51,9 +57,21 @@ export default function ProjectDetailModal({
       }}
     >
       <div className="pd-modal">
-        <div className="pd-hero">
-          {project.imageUrl ? (
-              project.mediaType === "video" ? <PortfolioMedia as="video" src={project.imageUrl} controls playsInline className="pd-hero-img" /> : <PortfolioMedia src={project.imageUrl} alt={project.title} className="pd-hero-img" />
+        <div
+          className={project.imageUrl ? "pd-hero is-expandable" : "pd-hero"}
+          onClick={project.imageUrl ? () => setFullMediaOpen(true) : undefined}
+        >
+          {isVideo ? (
+            <PortfolioMedia
+              as="video"
+              src={project.imageUrl}
+              muted
+              playsInline
+              preload="metadata"
+              className="pd-hero-img"
+            />
+          ) : isImage ? (
+            <PortfolioMedia src={project.imageUrl} alt={project.title} className="pd-hero-img" />
           ) : ProjectVisual ? (
             <div className="pd-hero-visual">
               <ProjectVisual variant={project.visual} />
@@ -61,7 +79,10 @@ export default function ProjectDetailModal({
           ) : null}
           <div className="pd-hero-scrim" aria-hidden="true" />
 
-          <div className="pd-top-actions">
+          <div
+            className="pd-top-actions"
+            onClick={(event) => event.stopPropagation()}
+          >
             {isAdmin && onCurate && (
               <button
                 type="button"
@@ -90,13 +111,16 @@ export default function ProjectDetailModal({
           <div className="pd-hero-copy">
             <span className="pd-badge">{badgeLabel}</span>
             <h2 id="pd-title">{project.title}</h2>
-            {project.imageUrl && project.mediaType !== "video" && (
+            {project.imageUrl && (
               <button
                 type="button"
-                className="pd-full-image-btn"
-                onClick={() => setFullImageOpen(true)}
+                className={isVideo ? "pd-full-image-btn is-video-btn" : "pd-full-image-btn"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setFullMediaOpen(true);
+                }}
               >
-                VIEW FULL IMAGE
+                {isVideo ? "▶ WATCH FULL VIDEO" : "VIEW FULL IMAGE"}
               </button>
             )}
           </div>
@@ -136,7 +160,15 @@ export default function ProjectDetailModal({
               </div>
             </div>
 
-            {hasLink ? (
+            {isVideo ? (
+              <button
+                type="button"
+                className="pd-view-btn"
+                onClick={() => setFullMediaOpen(true)}
+              >
+                WATCH FULL VIDEO
+              </button>
+            ) : hasLink ? (
               <a
                 className="pd-view-btn"
                 href={project.linkUrl}
@@ -145,11 +177,11 @@ export default function ProjectDetailModal({
               >
                 VIEW PROJECT
               </a>
-            ) : project.imageUrl && project.mediaType !== "video" ? (
+            ) : isImage ? (
               <button
                 type="button"
                 className="pd-view-btn"
-                onClick={() => setFullImageOpen(true)}
+                onClick={() => setFullMediaOpen(true)}
               >
                 VIEW UPLOADED IMAGE
               </button>
@@ -162,27 +194,49 @@ export default function ProjectDetailModal({
                 INQUIRE ABOUT PROJECT
               </a>
             )}
+            {isVideo && hasLink && (
+              <a
+                className="pd-view-btn pd-view-btn-secondary"
+                href={project.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                VIEW PROJECT LINK
+              </a>
+            )}
           </aside>
         </div>
       </div>
-      {fullImageOpen && project.imageUrl && project.mediaType !== "video" && (
+      {fullMediaOpen && project.imageUrl && (
         <div
           className="pd-full-image-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`${project.title} full image`}
+          aria-label={`${project.title} full ${isVideo ? "video" : "image"}`}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setFullImageOpen(false);
+            if (event.target === event.currentTarget) setFullMediaOpen(false);
           }}
         >
           <button
             type="button"
             className="pd-full-image-close"
-            onClick={() => setFullImageOpen(false)}
+            onClick={() => setFullMediaOpen(false)}
           >
             CLOSE
           </button>
-          <PortfolioMedia src={project.imageUrl} alt={`${project.title} full size`} />
+          {isVideo ? (
+            <PortfolioMedia
+              as="video"
+              src={project.imageUrl}
+              controls
+              autoPlay
+              playsInline
+              preload="auto"
+              controlsList="nodownload"
+            />
+          ) : (
+            <PortfolioMedia src={project.imageUrl} alt={`${project.title} full size`} />
+          )}
         </div>
       )}
     </div>
