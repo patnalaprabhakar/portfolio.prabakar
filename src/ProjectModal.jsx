@@ -6,6 +6,7 @@ export default function ProjectModal({
   mode = "edit",
   initialProject,
   categoryName = "",
+  categories = [],
   busy = false,
   error = "",
   onClose,
@@ -14,6 +15,7 @@ export default function ProjectModal({
   const [draft, setDraft] = useState({
     title: "",
     type: "PROJECT",
+    category: "",
     description: "",
     executionDetails: "",
     role: "",
@@ -33,6 +35,7 @@ export default function ProjectModal({
       setDraft({
         title: initialProject.title ?? "",
         type: initialProject.type ?? "PROJECT",
+        category: initialProject.category || categoryName || "",
         description: initialProject.description ?? "",
         executionDetails: initialProject.executionDetails ?? "",
         role: initialProject.role ?? "",
@@ -82,6 +85,7 @@ export default function ProjectModal({
     await onSave({
       title: draft.title.trim(),
       type: draft.type.trim() || "PROJECT",
+      category: draft.category.trim(),
       description: draft.description.trim(),
       executionDetails: draft.executionDetails.trim(),
       role: draft.role.trim(),
@@ -166,6 +170,23 @@ export default function ProjectModal({
               />
             </label>
           </div>
+
+          {Array.isArray(categories) && categories.length > 0 && (
+            <label className="cc-field">
+              <span>ARCHIVE / CATEGORY</span>
+              <select
+                value={draft.category}
+                onChange={(e) => setDraft((curr) => ({ ...curr, category: e.target.value }))}
+              >
+                <option value="">Select archive...</option>
+                {categories.map((cat) => (
+                  <option key={cat.name} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="cc-grid-2">
             <label className="cc-field">

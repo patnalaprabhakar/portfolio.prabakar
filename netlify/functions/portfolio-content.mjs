@@ -134,7 +134,7 @@ export function validateContent(input) {
     }
   }
 
-  if (!Array.isArray(input.projects) || input.projects.length < 1 || input.projects.length > 12) {
+  if (!Array.isArray(input.projects) || input.projects.length > 12) {
     return null;
   }
 
@@ -154,6 +154,7 @@ export function validateContent(input) {
       visual: allowedVisuals.has(project.visual) ? project.visual : "assistant",
       tags: project.tags.slice(0, 12).map((tag) => cleanText(tag, 28)).filter(Boolean),
     };
+    if (project.category !== undefined) cleanProject.category = cleanText(project.category, 60);
     if (project.imageUrl !== undefined) cleanProject.imageUrl = imageUrl;
     if (project.mediaType !== undefined) {
       cleanProject.mediaType = allowedMediaTypes.has(project.mediaType) ? project.mediaType : "image";
@@ -309,10 +310,9 @@ function mergeWithDefaults(saved) {
       Array.isArray(saved.expertise) && saved.expertise.length > 0
         ? saved.expertise
         : defaultPortfolioContent.expertise,
-    projects:
-      Array.isArray(saved.projects) && saved.projects.length > 0
-        ? saved.projects
-        : defaultPortfolioContent.projects,
+    projects: Array.isArray(saved.projects)
+      ? saved.projects
+      : defaultPortfolioContent.projects,
   };
 }
 

@@ -228,7 +228,12 @@ test("sign-out clears the secure admin cookie", async () => {
 
 test("portfolio content validation accepts the published shape and rejects unsafe URLs", () => {
   assert.deepEqual(validateContent(defaultPortfolioContent), defaultPortfolioContent);
-  assert.equal(validateContent({ ...defaultPortfolioContent, projects: [] }), null);
+  assert.deepEqual(validateContent({ ...defaultPortfolioContent, projects: [] }).projects, []);
+  const withCategory = validateContent({
+    ...defaultPortfolioContent,
+    projects: [{ ...defaultPortfolioContent.projects[0], category: "Video project" }],
+  });
+  assert.equal(withCategory.projects[0].category, "Video project");
   assert.equal(validateContent({ ...defaultPortfolioContent, cvUrl: "javascript:alert(1)" }), null);
   assert.equal(
     validateContent({
@@ -244,6 +249,15 @@ test("portfolio content validation accepts the published shape and rejects unsaf
     }),
     null,
   );
+});
+
+test("portfolio content GET preserves an empty projects archive instead of restoring defaults", async () => {
+  const store = testStoreProvider("portfolio-content");
+  await store.setJSON("published-content", { ...defaultPortfolioContent, projects: [] });
+
+  const response = await contentHandler({ httpMethod: "GET", headers: {} });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body).projects, []);
 });
 
 test("portfolio content validation accepts multi-image project galleries and rejects invalid ones", () => {

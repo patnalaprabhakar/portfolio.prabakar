@@ -320,8 +320,7 @@ export default function PortfolioSite({
     ? content.socials.filter((item) => item?.name && item?.url)
     : [];
 
-  const matchesCategory = (project, category) => {
-    if (!category) return true;
+  const matchesCategoryRules = (project, category) => {
     const rules = (category.filterTags ?? []).map((t) => t.trim().toUpperCase()).filter(Boolean);
     if (rules.length === 0) return true;
     const projectTags = new Set((project.tags ?? []).map((t) => t.trim().toUpperCase()));
@@ -330,6 +329,35 @@ export default function PortfolioSite({
     if (negatives.some((tag) => projectTags.has(tag))) return false;
     if (positives.length === 0) return true;
     return positives.some((tag) => projectTags.has(tag));
+  };
+
+  const resolveProjectCategory = (project) => {
+    if (categories.length === 0) return "Projects";
+    const explicit = (project?.category ?? "").trim().toLowerCase();
+    if (explicit) {
+      const exact = categories.find((cat) => cat.name.trim().toLowerCase() === explicit);
+      if (exact) return exact.name;
+    }
+    const typeMatch = (project?.type ?? "").trim().toLowerCase();
+    if (typeMatch) {
+      const byType = categories.find((cat) => cat.name.trim().toLowerCase() === typeMatch);
+      if (byType) return byType.name;
+    }
+    const specificCategories = categories.filter(
+      (cat) => (cat.filterTags ?? []).some((tag) => tag.trim()),
+    );
+    const specificMatch = specificCategories.find((cat) => matchesCategoryRules(project, cat));
+    if (specificMatch) return specificMatch.name;
+
+    const fallback = categories.find(
+      (cat) => !(cat.filterTags ?? []).some((tag) => tag.trim()),
+    );
+    return fallback ? fallback.name : "";
+  };
+
+  const matchesCategory = (project, category) => {
+    if (!category) return true;
+    return resolveProjectCategory(project).toLowerCase() === category.name.trim().toLowerCase();
   };
 
   const activeCategoryObj = categories.find((cat) => cat.name === selectedCategory);
@@ -358,6 +386,7 @@ export default function PortfolioSite({
       initialProject: {
         title: "",
         type: (category?.name ?? "PROJECT").toUpperCase(),
+        category: category?.name ?? "",
         description: "",
         visual: visuals[content.projects.length % visuals.length],
         imageUrl: "",
@@ -419,10 +448,6 @@ export default function PortfolioSite({
   };
 
   const handleDeleteProject = async (projectIndex, projectTitle) => {
-    if (content.projects.length <= 1) {
-      showToast("Keep at least one project in the archive.");
-      return;
-    }
     if (!window.confirm(`Delete "${projectTitle}" from the archive?`)) return;
     const nextProjects = content.projects.filter((_, idx) => idx !== projectIndex);
     await persistProjects(nextProjects, "Project deleted.");
@@ -980,6 +1005,7 @@ export default function PortfolioSite({
             mode={projectModal.mode}
             initialProject={projectModal.initialProject}
             categoryName={projectModal.categoryName}
+            categories={categories}
             busy={projectBusy}
             error={projectError}
             onClose={() => setProjectModal((curr) => ({ ...curr, open: false }))}
