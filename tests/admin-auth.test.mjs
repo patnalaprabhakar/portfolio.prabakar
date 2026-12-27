@@ -1,0 +1,263 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import test, { afterEach, beforeEach } from "node:test";
+import { createAdminAuthHandler } from "../netlify/functions/admin-auth.mjs";
+import {
+  createPortfolioContentHandler,
+  validateContent,
+} from "../netlify/functions/portfolio-content.mjs";
+import { createMessagesHandler } from "../netlify/functions/messages.mjs";
+import { defaultPortfolioContent } from "../src/portfolioContent.js";
+
+const testEmail = "admin@example.com";
+const testIdToken = "x".repeat(200);
+const originalEnvironment = {
+  email: process.env.ADMIN_EMAIL,
+  sessionSecret: process.env.ADMIN_SESSION_SECRET,
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID,
+};
+const testStoreData = new Map();
+let verifiedClaims;
+let currentTime;
+
+const testStoreProvider = (namespace) => ({
+  async get(key, options) {
+    const value = testStoreData.get(`${namespace}:${key}`);
+    if (options?.type === "json") return value ? structuredClone(value) : null;
+    return value ?? null;
+  },
+  async setJSON(key, value) {
+    testStoreData.set(`${namespace}:${key}`, structuredClone(value));
+  },
+  async delete(key) {
+    testStoreData.delete(`${namespace}:${key}`);
+  },
+});
+
+const authHandler = createAdminAuthHandler({
+  getStore: testStoreProvider,
+  verifyIdToken: async (token) => {
+    if (token !== testIdToken) {
+      const error = new Error("Invalid token.");
+      error.code = "auth/invalid-id-token";
+      throw error;
+    }
+    return structuredClone(verifiedClaims);
+  },
+  now: () => currentTime,
+});
+const contentHandler = createPortfolioContentHandler({ getStore: testStoreProvider });
+
+beforeEach(() => {
+  process.env.ADMIN_EMAIL = testEmail;
+  process.env.ADMIN_SESSION_SECRET = randomBytes(32).toString("base64url");
+  process.env.FIREBASE_PROJECT_ID = "test-firebase-project";
+  currentTime = Date.now();
+  verifiedClaims = {
+    uid: "firebase-admin-uid",
+    email: testEmail,
+    email_verified: true,
+    name: "Portfolio Admin",
+    auth_time: Math.floor(currentTime / 1000),
+    firebase: { sign_in_provider: "password" },
+  };
+  testStoreData.clear();
+});
+
+afterEach(() => {
+  if (originalEnvironment.email === undefined) delete process.env.ADMIN_EMAIL;
+  else process.env.ADMIN_EMAIL = originalEnvironment.email;
+  if (originalEnvironment.sessionSecret === undefined) delete process.env.ADMIN_SESSION_SECRET;
+  else process.env.ADMIN_SESSION_SECRET = originalEnvironment.sessionSecret;
+  if (originalEnvironment.firebaseProjectId === undefined) delete process.env.FIREBASE_PROJECT_ID;
+  else process.env.FIREBASE_PROJECT_ID = originalEnvironment.firebaseProjectId;
+  testStoreData.clear();
+});
+
+function loginRequest(idToken = testIdToken, overrides = {}) {
+  return {
+    httpMethod: "POST",
+    headers: {
+      origin: "https://portfolio.example.com",
+      host: "portfolio.example.com",
+      ...overrides.headers,
+    },
+    body: JSON.stringify({ idToken }),
+  };
+}
+
+test("verified Firebase admin credentials create a secure Turso-profile-backed session", async () => {
+  const response = await authHandler(loginRequest());
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.headers["set-cookie"], /HttpOnly/);
+  assert.match(response.headers["set-cookie"], /Secure/);
+  assert.match(response.headers["set-cookie"], /SameSite=Strict/);
+  assert.deepEqual(testStoreData.get("admin-auth:firebase-admin-profile"), {
+    firebaseUid: "firebase-admin-uid",
+    email: testEmail,
+    displayName: "Portfolio Admin",
+    provider: "password",
+    createdAt: new Date(currentTime).toISOString(),
+    lastSignInAt: new Date(currentTime).toISOString(),
+  });
+
+  const cookie = response.headers["set-cookie"].split(";")[0];
+  const session = await authHandler({ httpMethod: "GET", headers: { cookie } });
+  assert.deepEqual(JSON.parse(session.body), { authenticated: true });
+});
+
+test("Firebase Google sign-in uses the same admin session path", async () => {
+  verifiedClaims.firebase.sign_in_provider = "google.com";
+  verifiedClaims.email = testEmail.toUpperCase();
+
+  const response = await authHandler(loginRequest());
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(
+    testStoreData.get("admin-auth:firebase-admin-profile").provider,
+    "google.com",
+  );
+});
+
+test("Firebase auth rejects unverified, non-admin, unsupported, and stale identities", async () => {
+  const invalidClaims = [
+    { email_verified: false },
+    { email: "other@example.com" },
+    { firebase: { sign_in_provider: "anonymous" } },
+    { auth_time: Math.floor(Date.now() / 1000) - 11 * 60 },
+  ];
+  for (const claims of invalidClaims) {
+    const original = verifiedClaims;
+    verifiedClaims = { ...original, ...claims };
+    const response = await authHandler(loginRequest());
+    assert.notEqual(response.statusCode, 200);
+    assert.equal(response.headers["set-cookie"], undefined);
+    assert.equal(testStoreData.has("admin-auth:firebase-admin-profile"), false);
+    verifiedClaims = original;
+  }
+});
+
+test("Firebase auth rejects invalid tokens and cross-origin sign-in", async () => {
+  const invalidToken = await authHandler(loginRequest("x".repeat(120)));
+  assert.equal(invalidToken.statusCode, 401);
+
+  const crossOrigin = await authHandler(
+    loginRequest(testIdToken, { headers: { origin: "https://attacker.example" } }),
+  );
+  assert.equal(crossOrigin.statusCode, 403);
+});
+
+test("admin auth fails closed when the session secret is not configured", async () => {
+  delete process.env.ADMIN_SESSION_SECRET;
+
+  const response = await authHandler(loginRequest());
+  assert.equal(response.statusCode, 503);
+});
+
+test("Firebase sign-in fails clearly when the server project ID is missing", async () => {
+  delete process.env.FIREBASE_PROJECT_ID;
+
+  const response = await authHandler(loginRequest());
+
+  assert.equal(response.statusCode, 503);
+  assert.match(JSON.parse(response.body).error, /FIREBASE_PROJECT_ID/);
+});
+
+test("sign-out clears the secure admin cookie", async () => {
+  const response = await authHandler({
+    httpMethod: "DELETE",
+    headers: { origin: "https://portfolio.example.com", host: "portfolio.example.com" },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.headers["set-cookie"], /Max-Age=0/);
+});
+
+test("portfolio content validation accepts the published shape and rejects unsafe URLs", () => {
+  assert.deepEqual(validateContent(defaultPortfolioContent), defaultPortfolioContent);
+  assert.equal(validateContent({ ...defaultPortfolioContent, projects: [] }), null);
+  assert.equal(validateContent({ ...defaultPortfolioContent, cvUrl: "javascript:alert(1)" }), null);
+  assert.equal(
+    validateContent({
+      ...defaultPortfolioContent,
+      identity: { ...defaultPortfolioContent.identity, profileImageUrl: "javascript:alert(1)" },
+    }),
+    null,
+  );
+  assert.equal(
+    validateContent({
+      ...defaultPortfolioContent,
+      socials: [{ name: "Bad", url: "javascript:void(0)" }],
+    }),
+    null,
+  );
+});
+
+test("inbox messages can be submitted publicly and managed only by a Firebase admin session", async () => {
+  const messages = new Map();
+  const messageStore = () => ({
+    async get(key, options) {
+      const value = messages.get(key);
+      return options?.type === "json" && value ? structuredClone(value) : value ?? null;
+    },
+    async setJSON(key, value) {
+      messages.set(key, structuredClone(value));
+    },
+    async delete(key) {
+      messages.delete(key);
+    },
+  });
+  const messagesHandler = createMessagesHandler({
+    getStore: messageStore,
+    now: () => 5_000_000,
+  });
+
+  const submit = await messagesHandler({
+    httpMethod: "POST",
+    headers: {
+      origin: "https://portfolio.example.com",
+      host: "portfolio.example.com",
+      "x-nf-client-connection-ip": "203.0.113.55",
+    },
+    body: JSON.stringify({
+      name: "Alex",
+      email: "alex@example.com",
+      message: "Would love to collaborate!",
+    }),
+  });
+  assert.equal(submit.statusCode, 201);
+
+  const unauthRead = await messagesHandler({ httpMethod: "GET", headers: {} });
+  assert.equal(unauthRead.statusCode, 401);
+
+  const login = await authHandler(loginRequest());
+  const cookie = login.headers["set-cookie"].split(";")[0];
+  const list = await messagesHandler({ httpMethod: "GET", headers: { cookie } });
+  assert.equal(list.statusCode, 200);
+  const parsed = JSON.parse(list.body);
+  assert.equal(parsed.unreadCount, 1);
+  assert.equal(parsed.messages[0].name, "Alex");
+
+  const markRead = await messagesHandler({
+    httpMethod: "PATCH",
+    headers: {
+      cookie,
+      origin: "https://portfolio.example.com",
+      host: "portfolio.example.com",
+    },
+    body: JSON.stringify({ id: parsed.messages[0].id, read: true }),
+  });
+  assert.equal(markRead.statusCode, 200);
+  assert.equal(JSON.parse(markRead.body).unreadCount, 0);
+});
+
+test("portfolio writes require a valid signed-in session", async () => {
+  const response = await contentHandler({
+    httpMethod: "PUT",
+    headers: { origin: "https://portfolio.example.com", host: "portfolio.example.com" },
+    body: JSON.stringify(defaultPortfolioContent),
+  });
+
+  assert.equal(response.statusCode, 401);
+});
