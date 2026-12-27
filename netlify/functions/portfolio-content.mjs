@@ -8,8 +8,6 @@ import {
 } from "../lib/adminAuth.mjs";
 
 const allowedVisuals = new Set(["assistant", "portfolio", "collaboration"]);
-const AUTH_STORE = "admin-auth";
-const RECOVERY_KEY = "recovery-config";
 
 function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
@@ -295,7 +293,10 @@ function mergeWithDefaults(saved) {
 
 function storageUnavailable(error) {
   console.error("Portfolio storage request failed:", error);
-  const message = error instanceof Error && error.message.includes("Turso storage is not configured")
+  const message =
+    error instanceof Error &&
+    (error.message.includes("Turso storage is not configured") ||
+      error.message.includes("Turso storage requires TURSO_AUTH_TOKEN"))
     ? "Portfolio storage is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN."
     : "Portfolio storage is unavailable.";
   return jsonResponse(503, { error: message });
@@ -308,23 +309,6 @@ export function createPortfolioContentHandler({ getStore: getStoreProvider = get
         const store = getStoreProvider("portfolio-content");
         const content = await store.get("published-content", { type: "json" });
         const merged = mergeWithDefaults(content);
-
-        const config = getAuthConfig();
-        let isAuthed = false;
-        if (config) {
-          try {
-            isAuthed = Boolean(getSession(event, config.sessionSecret));
-          } catch {
-            isAuthed = false;
-          }
-        }
-        if (isAuthed) {
-          const recovery = await getStoreProvider(AUTH_STORE).get(RECOVERY_KEY, { type: "json" });
-          return jsonResponse(200, {
-            ...merged,
-            recoveryEmail: typeof recovery?.email === "string" ? recovery.email : "",
-          });
-        }
         return jsonResponse(200, merged);
       } catch (error) {
         return storageUnavailable(error);
@@ -353,12 +337,6 @@ export function createPortfolioContentHandler({ getStore: getStoreProvider = get
       return jsonResponse(400, { error: "Portfolio content must be valid JSON." });
     }
 
-    const rawRecoveryEmail =
-      typeof input.recoveryEmail === "string" ? input.recoveryEmail.trim() : "";
-    if (rawRecoveryEmail && !validEmail(rawRecoveryEmail)) {
-      return jsonResponse(400, { error: "Enter a valid recovery email address for OTP." });
-    }
-
     const content = validateContent(input);
     if (!content) {
       return jsonResponse(400, { error: "Portfolio content is incomplete or invalid." });
@@ -368,18 +346,9 @@ export function createPortfolioContentHandler({ getStore: getStoreProvider = get
       const store = getStoreProvider("portfolio-content");
       await store.setJSON("published-content", content);
 
-      if (input.recoveryEmail !== undefined) {
-        const authStore = getStoreProvider(AUTH_STORE);
-        if (rawRecoveryEmail) {
-          await authStore.setJSON(RECOVERY_KEY, { email: rawRecoveryEmail.toLowerCase() });
-        } else {
-          await authStore.delete(RECOVERY_KEY);
-        }
-      }
-
       return jsonResponse(200, {
         saved: true,
-        content: { ...content, recoveryEmail: rawRecoveryEmail.toLowerCase() },
+        content,
       });
     } catch (error) {
       return storageUnavailable(error);

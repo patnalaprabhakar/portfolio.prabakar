@@ -103,6 +103,7 @@ function Admin() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [pendingGoogleCredential, setPendingGoogleCredential] = useState(null);
@@ -139,6 +140,7 @@ function Admin() {
           setStatus("signed-out");
           return;
         }
+        setAdminEmail(session.email);
         const latest = await requestJson("/.netlify/functions/portfolio-content");
         if (!active) return;
         setContent(latest);
@@ -373,7 +375,7 @@ function Admin() {
     if (!firebaseConfigured || !firebaseAuth) {
       throw new Error("Firebase is not configured.");
     }
-    const accountEmail = content.contactEmail?.trim();
+    const accountEmail = adminEmail?.trim();
     if (!accountEmail) throw new Error("The admin account email is not available.");
     try {
       await setPersistence(firebaseAuth, inMemoryPersistence);

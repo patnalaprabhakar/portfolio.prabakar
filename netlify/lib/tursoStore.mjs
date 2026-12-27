@@ -1,4 +1,4 @@
-import { createClient } from "@libsql/client/web";
+import { createClient as createWebClient } from "@libsql/client/web";
 
 const CREATE_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS app_store (
@@ -39,7 +39,7 @@ const assetSchemaPromises = new WeakMap();
 
 async function getDefaultClient() {
   if (!clientPromise) {
-    clientPromise = Promise.resolve().then(() => {
+    clientPromise = Promise.resolve().then(async () => {
       const url = process.env.TURSO_DATABASE_URL?.trim();
       const authToken = process.env.TURSO_AUTH_TOKEN?.trim();
       if (!url) {
@@ -48,7 +48,12 @@ async function getDefaultClient() {
       if (!url.startsWith("file:") && !authToken) {
         throw new Error("Turso storage requires TURSO_AUTH_TOKEN for remote databases.");
       }
-      return createClient({ url, ...(authToken ? { authToken } : {}) });
+      if (url.startsWith("file:")) {
+        const localClientModule = "@libsql/client/node";
+        const { createClient } = await import(localClientModule);
+        return createClient({ url });
+      }
+      return createWebClient({ url, authToken });
     });
   }
 

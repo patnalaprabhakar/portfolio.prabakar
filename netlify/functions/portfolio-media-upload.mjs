@@ -100,7 +100,7 @@ export function createMediaUploadHandler({
       chunkIndex >= chunkCount
     ) {
       return jsonResponse(400, {
-        error: "Upload a JPG, PNG, WebP image, or PDF document.",
+        error: "Upload a JPG, PNG, WebP, MP4, WebM, or PDF file.",
       });
     }
 

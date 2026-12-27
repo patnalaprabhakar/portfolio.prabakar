@@ -266,13 +266,19 @@ export default function PortfolioSite({
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
-      await fetch("/.netlify/functions/admin-auth", {
+      const response = await fetch("/.netlify/functions/admin-auth", {
         method: "DELETE",
         credentials: "same-origin",
       });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || `Sign-out failed (${response.status}).`);
+      }
       setCommandOpen(false);
       setInboxOpen(false);
       if (onSignedOut) onSignedOut();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not sign out.");
     } finally {
       setSigningOut(false);
     }

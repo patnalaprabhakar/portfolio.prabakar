@@ -1055,22 +1055,6 @@ export default function CommandCenter({
                 </label>
               </div>
 
-              <label className="cc-field">
-                <span>RECOVERY EMAIL FOR OTP</span>
-                <input
-                  type="email"
-                  value={draft.recoveryEmail ?? ""}
-                  onChange={(e) =>
-                    setDraft((curr) => ({ ...curr, recoveryEmail: e.target.value }))
-                  }
-                  placeholder="Email address that should receive forgot-password OTP"
-                  maxLength="254"
-                />
-                <span className="cc-field-hint">
-                  Forgot-password codes will be sent to this address. If empty, the app will use the configured admin email.
-                </span>
-              </label>
-
               <div className="cc-divider-heading">
                 <span className="is-tracked">SOCIAL ECOSYSTEM</span>
                 <button

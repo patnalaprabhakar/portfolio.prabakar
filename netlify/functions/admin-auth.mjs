@@ -36,8 +36,10 @@ export function createAdminAuthHandler({
     }
 
     if (event.httpMethod === "GET") {
+      const session = getSession(event, config.sessionSecret);
       return jsonResponse(200, {
-        authenticated: Boolean(getSession(event, config.sessionSecret)),
+        authenticated: Boolean(session),
+        email: session?.email ?? null,
       });
     }
 
@@ -126,7 +128,13 @@ export function createAdminAuthHandler({
       });
     } catch (error) {
       console.error("Could not store the Firebase admin profile in Turso:", error);
-      return jsonResponse(503, { error: "Admin profile storage is temporarily unavailable." });
+      const message =
+        error instanceof Error &&
+        (error.message.includes("Turso storage is not configured") ||
+          error.message.includes("Turso storage requires TURSO_AUTH_TOKEN"))
+          ? "Admin profile storage is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN."
+          : "Admin profile storage is temporarily unavailable.";
+      return jsonResponse(503, { error: message });
     }
 
     return jsonResponse(

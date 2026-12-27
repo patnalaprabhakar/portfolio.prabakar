@@ -104,7 +104,20 @@ test("verified Firebase admin credentials create a secure Turso-profile-backed s
 
   const cookie = response.headers["set-cookie"].split(";")[0];
   const session = await authHandler({ httpMethod: "GET", headers: { cookie } });
-  assert.deepEqual(JSON.parse(session.body), { authenticated: true });
+  assert.deepEqual(JSON.parse(session.body), {
+    authenticated: true,
+    email: testEmail,
+  });
+});
+
+test("admin session endpoint does not expose identity when unauthenticated", async () => {
+  const response = await authHandler({ httpMethod: "GET", headers: {} });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), {
+    authenticated: false,
+    email: null,
+  });
 });
 
 test("Firebase Google sign-in uses the same admin session path", async () => {
@@ -162,6 +175,45 @@ test("Firebase sign-in fails clearly when the server project ID is missing", asy
 
   assert.equal(response.statusCode, 503);
   assert.match(JSON.parse(response.body).error, /FIREBASE_PROJECT_ID/);
+});
+
+test("admin sign-in identifies missing Turso configuration", async () => {
+  for (const message of [
+    "Turso storage is not configured. Set TURSO_DATABASE_URL.",
+    "Turso storage requires TURSO_AUTH_TOKEN for remote databases.",
+  ]) {
+    const handler = createAdminAuthHandler({
+      getStore: () => {
+        throw new Error(message);
+      },
+      verifyIdToken: async () => structuredClone(verifiedClaims),
+      now: () => currentTime,
+    });
+
+    const response = await handler(loginRequest());
+
+    assert.equal(response.statusCode, 503);
+    assert.match(JSON.parse(response.body).error, /TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
+    assert.equal(response.headers["set-cookie"], undefined);
+  }
+});
+
+test("admin sign-in keeps storage outages distinct from missing configuration", async () => {
+  const handler = createAdminAuthHandler({
+    getStore: () => {
+      throw new Error("Turso request timed out.");
+    },
+    verifyIdToken: async () => structuredClone(verifiedClaims),
+    now: () => currentTime,
+  });
+
+  const response = await handler(loginRequest());
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(
+    JSON.parse(response.body).error,
+    "Admin profile storage is temporarily unavailable.",
+  );
 });
 
 test("sign-out clears the secure admin cookie", async () => {
@@ -260,4 +312,17 @@ test("portfolio writes require a valid signed-in session", async () => {
   });
 
   assert.equal(response.statusCode, 401);
+});
+
+test("portfolio storage identifies missing Turso credentials", async () => {
+  const handler = createPortfolioContentHandler({
+    getStore: () => {
+      throw new Error("Turso storage requires TURSO_AUTH_TOKEN for remote databases.");
+    },
+  });
+
+  const response = await handler({ httpMethod: "GET", headers: {} });
+
+  assert.equal(response.statusCode, 503);
+  assert.match(JSON.parse(response.body).error, /TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
 });

@@ -34,6 +34,8 @@ export default function MediaUploadField({
   const fileType = FILE_TYPES[kind];
   const hasExternalValue =
     value && !value.startsWith("/.netlify/functions/portfolio-media?id=");
+  const removeLabel =
+    kind === "pdf" ? "REMOVE PDF" : mediaType === "video" ? "REMOVE VIDEO" : "REMOVE IMAGE";
 
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
@@ -99,6 +101,13 @@ export default function MediaUploadField({
     }
   };
 
+  const handleRemove = () => {
+    setViewerOpen(false);
+    setError("");
+    onChange("");
+    if (kind === "media") onMediaTypeChange?.("image");
+  };
+
   return (
     <div className="media-upload-field">
       <label className="cc-field">
@@ -146,6 +155,16 @@ export default function MediaUploadField({
             </a>
           </div>
         ))}
+      {value && (
+        <button
+          type="button"
+          className="media-upload-remove"
+          onClick={handleRemove}
+          disabled={uploading}
+        >
+          {removeLabel}
+        </button>
+      )}
       {viewerOpen && value && (
         <div
           className="media-viewer-backdrop"

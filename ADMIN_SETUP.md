@@ -16,16 +16,20 @@ Netlify:
   `libsql://your-database-your-org.turso.io`.
 - `TURSO_AUTH_TOKEN`: an auth token with read/write access to the database.
 
+Use the remote `libsql://` database URL in Netlify. A `file:` URL is local
+development storage and is not a persistent database for a Netlify deployment.
+
 The app creates its key-value table automatically on first use. Netlify
 functions use the libSQL web client so they do not depend on a platform-specific
 native driver. Keep the token private and do not commit it.
 
-Profile photos, project cover images, and CV PDFs uploaded from `/admin` are
-stored as binary assets in Turso and served through this application's Netlify
-functions. Uploads accept JPG, PNG, WebP, and PDF files up to 60 MB. Social and
-project destination URLs remain links because they point to external profiles
-and demos. Any media URL saved before this upload feature must be replaced by
-uploading that file again in `/admin` to store its bytes in Turso.
+Profile photos, project images and videos, and CV PDFs uploaded from `/admin`
+are stored as binary assets in Turso and served through this application's
+Netlify functions. Uploads accept JPG, PNG, WebP, MP4, WebM, and PDF files up
+to 60 MB. Social and project destination URLs remain links because they point
+to external profiles and demos. Any media URL saved before this upload feature
+must be replaced by uploading that file again in `/admin` to store its bytes in
+Turso.
 
 To copy existing Netlify Blobs data, link this project to its Netlify site with
 `npx netlify link`, set `NETLIFY_AUTH_TOKEN` locally, then run a dry run:
@@ -83,7 +87,8 @@ existing email/password account, sign in with its password to link Google. If
 Google was set up first, expand **Set up both sign-in methods** on `/admin` and
 choose **Add email/password to a Google account**. The same section provides
 the reverse linking flow. Password recovery opens its own form and requires
-the Firebase account email.
+the Firebase account email; it uses Firebase's reset flow, not a separate OTP
+recovery address.
 
 ## Local development
 
