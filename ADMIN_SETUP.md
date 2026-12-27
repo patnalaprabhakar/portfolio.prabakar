@@ -25,8 +25,8 @@ native driver. Keep the token private and do not commit it.
 
 Profile photos, project images and videos, and CV PDFs uploaded from `/admin`
 are stored as binary assets in Turso and served through this application's
-Netlify functions. Uploads accept JPG, PNG, WebP, MP4, WebM, and PDF files up
-to 60 MB. Social and project destination URLs remain links because they point
+Netlify functions. Uploads accept JPG, PNG, WebP, MP4, WebM, MP3, and PDF files up
+to 200 MB. Social and project destination URLs remain links because they point
 to external profiles and demos. Any media URL saved before this upload feature
 must be replaced by uploading that file again in `/admin` to store its bytes in
 Turso.

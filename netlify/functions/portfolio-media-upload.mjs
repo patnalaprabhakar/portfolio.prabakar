@@ -6,7 +6,7 @@ import {
   jsonResponse,
 } from "../lib/adminAuth.mjs";
 
-const MAX_MEDIA_BYTES = 60 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
 const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
 const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const ALLOWED_TYPES = new Set([
@@ -76,7 +76,7 @@ export function createMediaUploadHandler({
     }
 
     if (!event.body) {
-      return jsonResponse(413, { error: "Choose a file no larger than 60 MB." });
+      return jsonResponse(413, { error: "Choose a file no larger than 200 MB." });
     }
 
     const headers = event.headers ?? {};

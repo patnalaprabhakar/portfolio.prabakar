@@ -3,6 +3,7 @@ import { jsonResponse } from "../lib/adminAuth.mjs";
 
 const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const MAX_INLINE_RESPONSE_BYTES = 4 * 1024 * 1024;
+const MAX_CHUNK_COUNT = 50;
 
 function safeFileName(fileName) {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "portfolio-media";
@@ -25,7 +26,7 @@ export function createPortfolioMediaHandler({
       const requestedChunk = event.queryStringParameters?.chunk;
       if (requestedChunk !== undefined) {
         const index = Number(requestedChunk);
-        if (!Number.isInteger(index) || index < 0 || index > 14) {
+        if (!Number.isInteger(index) || index < 0 || index >= MAX_CHUNK_COUNT) {
           return jsonResponse(400, { error: "A valid media chunk is required." });
         }
         const chunk = await getAssetStoreProvider.get(`${id}:${index}`);
@@ -73,7 +74,7 @@ export function createPortfolioMediaHandler({
         const separator = firstChunk.fileName.indexOf(":");
         const chunkCount = Number(firstChunk.fileName.slice(0, separator));
         const fileName = firstChunk.fileName.slice(separator + 1);
-        if (!Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 15 || !fileName) {
+        if (!Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > MAX_CHUNK_COUNT || !fileName) {
           return jsonResponse(503, { error: "Stored media metadata is invalid." });
         }
         const chunks = [firstChunk.data];

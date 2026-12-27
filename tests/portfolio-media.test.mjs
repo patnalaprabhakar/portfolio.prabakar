@@ -126,19 +126,42 @@ test("media upload rejects mismatched file signatures", async () => {
   assert.equal(assetsData.size, 0);
 });
 
-test("media upload rejects uploads requiring more than 60 MB of chunks", async () => {
+test("media upload rejects uploads requiring more than 200 MB of chunks", async () => {
   const data = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const response = await uploadHandler(
     authenticatedEvent({
       fileName: "large.png",
       contentType: "image/png",
       data,
-      chunkCount: 16,
+      chunkCount: 51,
     }),
   );
 
   assert.equal(response.statusCode, 400);
   assert.equal(assetsData.size, 0);
+});
+
+test("media upload and route allow the 50th chunk for 200 MB videos", async () => {
+  const uploadId = randomUUID();
+  const data = Buffer.from([0, 0, 0, 24, 102, 116, 121, 112, 109, 112, 52, 50]);
+  const upload = await uploadHandler(
+    authenticatedEvent({
+      fileName: "big.mp4",
+      contentType: "video/mp4",
+      data,
+      uploadId,
+      chunkIndex: 49,
+      chunkCount: 50,
+    }),
+  );
+  assert.equal(upload.statusCode, 201);
+
+  const served = await mediaHandler({
+    httpMethod: "GET",
+    queryStringParameters: { id: uploadId, chunk: "49" },
+  });
+  assert.equal(served.statusCode, 200);
+  assert.equal(served.headers["x-media-chunk-count"], "50");
 });
 
 test("media route rejects malformed asset ids", async () => {

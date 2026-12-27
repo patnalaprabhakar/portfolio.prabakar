@@ -6,21 +6,21 @@ import PortfolioMedia, {
 } from "./PortfolioMedia.jsx";
 import VideoPlayer from "./VideoPlayer.jsx";
 
-const MAX_FILE_SIZE = 60 * 1024 * 1024;
+const MAX_FILE_SIZE = 200 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
 const MAX_GALLERY_ITEMS = 12;
 const FILE_TYPES = {
   image: {
     accept: "image/jpeg,image/png,image/webp",
-    description: "JPG, PNG, or WebP · max 60 MB",
+    description: "JPG, PNG, or WebP · max 200 MB",
   },
   media: {
     accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp3,application/pdf",
-    description: "JPG, PNG, WebP, MP4, WebM, MP3, or PDF · max 60 MB",
+    description: "JPG, PNG, WebP, MP4, WebM, MP3, or PDF · max 200 MB",
   },
   pdf: {
     accept: "application/pdf",
-    description: "PDF · max 60 MB",
+    description: "PDF · max 200 MB",
   },
 };
 
@@ -41,13 +41,14 @@ function classifyMediaType(mimeType) {
   return "image";
 }
 
-export async function uploadPortfolioMediaFile(file) {
+export async function uploadPortfolioMediaFile(file, onProgress) {
   const mimeType = normalizeUploadMimeType(file);
   const uploadId = crypto.randomUUID();
   const chunkCount = Math.ceil(file.size / UPLOAD_CHUNK_SIZE);
   let result;
   for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
     const start = chunkIndex * UPLOAD_CHUNK_SIZE;
+    onProgress?.(chunkIndex, chunkCount);
     const response = await fetch("/.netlify/functions/portfolio-media-upload", {
       method: "POST",
       credentials: "same-origin",
@@ -72,6 +73,7 @@ export async function uploadPortfolioMediaFile(file) {
     if (!response.ok) {
       throw new Error(result.error || "Media upload failed.");
     }
+    onProgress?.(chunkIndex + 1, chunkCount);
   }
   if (
     typeof result.url !== "string" ||
@@ -114,7 +116,7 @@ export function GalleryUploadField({
 
     for (const file of files) {
       if (file.size > MAX_FILE_SIZE) {
-        setError(`"${file.name}" is larger than 60 MB.`);
+        setError(`"${file.name}" is larger than 200 MB.`);
         return;
       }
       const mimeType = normalizeUploadMimeType(file);
@@ -129,8 +131,15 @@ export function GalleryUploadField({
     const uploaded = [];
     try {
       for (let index = 0; index < files.length; index += 1) {
-        setProgress(`Uploading file ${index + 1} of ${files.length}: ${files[index].name}...`);
-        uploaded.push(await uploadPortfolioMediaFile(files[index]));
+        const currentFile = files[index];
+        uploaded.push(
+          await uploadPortfolioMediaFile(currentFile, (done, total) => {
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            setProgress(
+              `Uploading ${index + 1}/${files.length}: ${currentFile.name} (${pct}%)...`,
+            );
+          }),
+        );
       }
       onChange([...safeItems, ...uploaded]);
     } catch (uploadError) {
@@ -177,7 +186,7 @@ export function GalleryUploadField({
             ? progress
             : remaining === 0
               ? `Maximum ${MAX_GALLERY_ITEMS} additional files reached.`
-              : `Select one or multiple images, videos (MP4/WebM), audio (MP3), or PDFs · max 60 MB each · stored in Turso`}
+              : `Select one or multiple images, videos (MP4/WebM), audio (MP3), or PDFs · max 200 MB each · stored in Turso`}
         </span>
       </label>
 
@@ -294,6 +303,7 @@ export default function MediaUploadField({
   onUploadingChange,
 }) {
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [error, setError] = useState("");
   const [viewerOpen, setViewerOpen] = useState(false);
   const documentUrl = usePortfolioMediaUrl(kind === "pdf" ? value : "");
@@ -316,7 +326,7 @@ export default function MediaUploadField({
     setError("");
 
     if (file.size > MAX_FILE_SIZE) {
-      setError("Choose a file no larger than 60 MB.");
+      setError("Choose a file no larger than 200 MB.");
       return;
     }
     const mimeType = normalizeUploadMimeType(file);
@@ -326,15 +336,20 @@ export default function MediaUploadField({
     }
 
     setUploading(true);
+    setUploadProgress("Starting upload...");
     onUploadingChange?.(true);
     try {
-      const uploaded = await uploadPortfolioMediaFile(file);
+      const uploaded = await uploadPortfolioMediaFile(file, (done, total) => {
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        setUploadProgress(`Uploading to Turso (${done}/${total} chunks · ${pct}%)...`);
+      });
       onChange(uploaded.url);
       onMediaTypeChange?.(uploaded.mediaType);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Media upload failed.");
     } finally {
       setUploading(false);
+      setUploadProgress("");
       onUploadingChange?.(false);
     }
   };
@@ -359,7 +374,7 @@ export default function MediaUploadField({
         />
         <span className="cc-helper">
           {uploading
-            ? "Uploading to Turso..."
+            ? uploadProgress || "Uploading to Turso..."
             : `${fileType.description} · stored in Turso and served by this app`}
         </span>
       </label>

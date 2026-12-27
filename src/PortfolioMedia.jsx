@@ -22,11 +22,24 @@ export function usePortfolioMediaUrl(source) {
         if (!first.ok) throw new Error(`Media request failed (${first.status}).`);
         const count = Number(first.headers.get("x-media-chunk-count") || 1);
         const contentType = first.headers.get("x-media-content-type") || first.headers.get("content-type") || "application/octet-stream";
-        const parts = [await first.blob()];
-        for (let index = 1; index < count; index += 1) {
-          const response = await fetch(`${source}${separator}chunk=${index}`);
-          if (!response.ok) throw new Error(`Media chunk ${index + 1} failed to load.`);
-          parts.push(await response.blob());
+        const parts = new Array(count);
+        parts[0] = await first.blob();
+        const CONCURRENCY = 4;
+        for (let start = 1; start < count; start += CONCURRENCY) {
+          if (!active) return;
+          const batchEnd = Math.min(start + CONCURRENCY, count);
+          const indices = [];
+          for (let index = start; index < batchEnd; index += 1) indices.push(index);
+          const blobs = await Promise.all(
+            indices.map(async (index) => {
+              const response = await fetch(`${source}${separator}chunk=${index}`);
+              if (!response.ok) throw new Error(`Media chunk ${index + 1} failed to load.`);
+              return response.blob();
+            }),
+          );
+          indices.forEach((index, offset) => {
+            parts[index] = blobs[offset];
+          });
         }
         if (active) {
           objectUrl = URL.createObjectURL(new Blob(parts, { type: contentType }));
