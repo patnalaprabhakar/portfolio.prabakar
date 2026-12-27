@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import MediaUploadField from "./MediaUploadField.jsx";
+import MediaUploadField, { GalleryUploadField } from "./MediaUploadField.jsx";
 
 export default function ProjectModal({
   open,
@@ -21,6 +21,7 @@ export default function ProjectModal({
     visual: "assistant",
     imageUrl: "",
     mediaType: "image",
+    gallery: [],
     linkUrl: "",
     tagsText: "",
   });
@@ -39,6 +40,7 @@ export default function ProjectModal({
         visual: initialProject.visual ?? "assistant",
         imageUrl: initialProject.imageUrl ?? "",
         mediaType: initialProject.mediaType ?? "image",
+        gallery: Array.isArray(initialProject.gallery) ? initialProject.gallery : [],
         linkUrl: initialProject.linkUrl ?? "",
         tagsText: Array.isArray(initialProject.tags) ? initialProject.tags.join(", ") : "",
       });
@@ -87,6 +89,7 @@ export default function ProjectModal({
       visual: draft.visual,
       imageUrl: draft.imageUrl.trim(),
       mediaType: draft.mediaType,
+      gallery: draft.gallery,
       linkUrl: draft.linkUrl.trim(),
       tags,
     });
@@ -188,12 +191,19 @@ export default function ProjectModal({
           </div>
 
           <MediaUploadField
-            label="PROJECT COVER IMAGE"
+            label="PROJECT COVER IMAGE OR VIDEO"
             kind="media"
             value={draft.imageUrl}
             mediaType={draft.mediaType}
             onChange={(value) => setDraft((curr) => ({ ...curr, imageUrl: value }))}
             onMediaTypeChange={(mediaType) => setDraft((curr) => ({ ...curr, mediaType }))}
+            onUploadingChange={setMediaUploading}
+          />
+
+          <GalleryUploadField
+            label="ADDITIONAL PROJECT IMAGES (GALLERY)"
+            items={draft.gallery}
+            onChange={(gallery) => setDraft((curr) => ({ ...curr, gallery }))}
             onUploadingChange={setMediaUploading}
           />
 

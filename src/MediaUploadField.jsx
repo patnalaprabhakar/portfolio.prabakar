@@ -3,6 +3,7 @@ import PortfolioMedia, { usePortfolioMediaUrl } from "./PortfolioMedia.jsx";
 
 const MAX_FILE_SIZE = 60 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
+const MAX_GALLERY_ITEMS = 12;
 const FILE_TYPES = {
   image: {
     accept: "image/jpeg,image/png,image/webp",
@@ -17,6 +18,222 @@ const FILE_TYPES = {
     description: "PDF · max 60 MB",
   },
 };
+
+export async function uploadPortfolioMediaFile(file) {
+  const uploadId = crypto.randomUUID();
+  const chunkCount = Math.ceil(file.size / UPLOAD_CHUNK_SIZE);
+  let result;
+  for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
+    const start = chunkIndex * UPLOAD_CHUNK_SIZE;
+    const response = await fetch("/.netlify/functions/portfolio-media-upload", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "content-type": file.type,
+        "x-file-name": encodeURIComponent(file.name),
+        "x-upload-id": uploadId,
+        "x-chunk-index": String(chunkIndex),
+        "x-chunk-count": String(chunkCount),
+      },
+      body: file.slice(start, Math.min(start + UPLOAD_CHUNK_SIZE, file.size)),
+    });
+    const responseText = await response.text();
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      if (response.status === 413 || /payload too large/i.test(responseText)) {
+        throw new Error("The server rejected an upload chunk. Try again, or ask the site host to raise its request size limit.");
+      }
+      throw new Error(responseText.trim() || "The server returned an invalid upload response.");
+    }
+    if (!response.ok) {
+      throw new Error(result.error || "Media upload failed.");
+    }
+  }
+  if (
+    typeof result.url !== "string" ||
+    !result.url.startsWith("/.netlify/functions/portfolio-media?id=")
+  ) {
+    throw new Error("The upload response did not include an app media URL.");
+  }
+  return {
+    url: result.url,
+    mediaType: file.type.startsWith("video/") ? "video" : "image",
+  };
+}
+
+export function GalleryUploadField({
+  label = "ADDITIONAL PROJECT IMAGES (GALLERY)",
+  items = [],
+  onChange,
+  onUploadingChange,
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [previewIndex, setPreviewIndex] = useState(-1);
+
+  const safeItems = Array.isArray(items) ? items : [];
+  const remaining = Math.max(0, MAX_GALLERY_ITEMS - safeItems.length);
+  const accepted = FILE_TYPES.image.accept.split(",");
+
+  const handleFilesChange = async (event) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    setError("");
+
+    if (files.length > remaining) {
+      setError(`You can add up to ${remaining} more image${remaining === 1 ? "" : "s"} (max ${MAX_GALLERY_ITEMS} per project).`);
+      return;
+    }
+
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`"${file.name}" is larger than 60 MB.`);
+        return;
+      }
+      if (!accepted.includes(file.type)) {
+        setError(`"${file.name}" must be a JPG, PNG, or WebP image.`);
+        return;
+      }
+    }
+
+    setUploading(true);
+    onUploadingChange?.(true);
+    const uploaded = [];
+    try {
+      for (let index = 0; index < files.length; index += 1) {
+        setProgress(`Uploading image ${index + 1} of ${files.length}...`);
+        uploaded.push(await uploadPortfolioMediaFile(files[index]));
+      }
+      onChange([...safeItems, ...uploaded]);
+    } catch (uploadError) {
+      if (uploaded.length > 0) {
+        onChange([...safeItems, ...uploaded]);
+      }
+      setError(uploadError instanceof Error ? uploadError.message : "Image upload failed.");
+    } finally {
+      setUploading(false);
+      setProgress("");
+      onUploadingChange?.(false);
+    }
+  };
+
+  const moveItem = (from, to) => {
+    if (to < 0 || to >= safeItems.length) return;
+    const next = [...safeItems];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onChange(next);
+  };
+
+  const removeItem = (index) => {
+    if (previewIndex === index) setPreviewIndex(-1);
+    onChange(safeItems.filter((_, i) => i !== index));
+  };
+
+  const previewItem = previewIndex >= 0 ? safeItems[previewIndex] : null;
+
+  return (
+    <div className="gallery-upload-field">
+      <label className="cc-field">
+        <span>{label} ({safeItems.length} / {MAX_GALLERY_ITEMS})</span>
+        <input
+          type="file"
+          multiple
+          accept={FILE_TYPES.image.accept}
+          aria-label={label}
+          disabled={uploading || remaining === 0}
+          onChange={handleFilesChange}
+        />
+        <span className="cc-helper">
+          {uploading
+            ? progress
+            : remaining === 0
+              ? `Maximum ${MAX_GALLERY_ITEMS} gallery images reached.`
+              : `Select one or multiple JPG, PNG, or WebP images · max 60 MB each · stored in Turso`}
+        </span>
+      </label>
+
+      {safeItems.length > 0 && (
+        <div className="gallery-upload-grid">
+          {safeItems.map((item, index) => (
+            <div className="gallery-thumb-card" key={`${item.url}-${index}`}>
+              <button
+                type="button"
+                className="gallery-thumb-preview"
+                onClick={() => setPreviewIndex(index)}
+                aria-label={`View gallery image ${index + 1}`}
+              >
+                {item.mediaType === "video" ? (
+                  <PortfolioMedia as="video" src={item.url} muted playsInline preload="metadata" />
+                ) : (
+                  <PortfolioMedia src={item.url} alt={`Gallery image ${index + 1}`} />
+                )}
+              </button>
+              <div className="gallery-thumb-actions">
+                <button
+                  type="button"
+                  onClick={() => moveItem(index, index - 1)}
+                  disabled={uploading || index === 0}
+                  aria-label={`Move gallery image ${index + 1} left`}
+                  title="Move left"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveItem(index, index + 1)}
+                  disabled={uploading || index === safeItems.length - 1}
+                  aria-label={`Move gallery image ${index + 1} right`}
+                  title="Move right"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  className="is-danger"
+                  onClick={() => removeItem(index)}
+                  disabled={uploading}
+                  aria-label={`Remove gallery image ${index + 1}`}
+                  title="Remove"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {previewItem && (
+        <div
+          className="media-viewer-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Gallery preview ${previewIndex + 1}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPreviewIndex(-1);
+          }}
+        >
+          <div className="media-viewer-panel">
+            <button type="button" className="media-viewer-close" onClick={() => setPreviewIndex(-1)}>
+              CLOSE
+            </button>
+            {previewItem.mediaType === "video" ? (
+              <PortfolioMedia as="video" src={previewItem.url} controls autoPlay playsInline />
+            ) : (
+              <PortfolioMedia src={previewItem.url} alt={`Gallery image ${previewIndex + 1} full size`} />
+            )}
+          </div>
+        </div>
+      )}
+
+      {error && <p className="cc-error" role="alert">{error}</p>}
+    </div>
+  );
+}
 
 export default function MediaUploadField({
   label,
@@ -55,44 +272,9 @@ export default function MediaUploadField({
     setUploading(true);
     onUploadingChange?.(true);
     try {
-      const uploadId = crypto.randomUUID();
-      const chunkCount = Math.ceil(file.size / UPLOAD_CHUNK_SIZE);
-      let result;
-      for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-        const start = chunkIndex * UPLOAD_CHUNK_SIZE;
-        const response = await fetch("/.netlify/functions/portfolio-media-upload", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: {
-            "content-type": file.type,
-            "x-file-name": encodeURIComponent(file.name),
-            "x-upload-id": uploadId,
-            "x-chunk-index": String(chunkIndex),
-            "x-chunk-count": String(chunkCount),
-          },
-          body: file.slice(start, Math.min(start + UPLOAD_CHUNK_SIZE, file.size)),
-        });
-        const responseText = await response.text();
-        try {
-          result = JSON.parse(responseText);
-        } catch {
-          if (response.status === 413 || /payload too large/i.test(responseText)) {
-            throw new Error("The server rejected an upload chunk. Try again, or ask the site host to raise its request size limit.");
-          }
-          throw new Error(responseText.trim() || "The server returned an invalid upload response.");
-        }
-        if (!response.ok) {
-          throw new Error(result.error || "Media upload failed.");
-        }
-      }
-      if (
-        typeof result.url !== "string" ||
-        !result.url.startsWith("/.netlify/functions/portfolio-media?id=")
-      ) {
-        throw new Error("The upload response did not include an app media URL.");
-      }
-      onChange(result.url);
-      onMediaTypeChange?.(file.type.startsWith("video/") ? "video" : "image");
+      const uploaded = await uploadPortfolioMediaFile(file);
+      onChange(uploaded.url);
+      onMediaTypeChange?.(uploaded.mediaType);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Media upload failed.");
     } finally {

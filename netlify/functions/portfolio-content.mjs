@@ -161,6 +161,23 @@ export function validateContent(input) {
     if (project.executionDetails !== undefined) {
       cleanProject.executionDetails = cleanText(project.executionDetails, 800);
     }
+    if (project.gallery !== undefined) {
+      if (!Array.isArray(project.gallery) || project.gallery.length > 12) {
+        return null;
+      }
+      const gallery = [];
+      for (const item of project.gallery) {
+        const rawUrl = typeof item === "string" ? item : item?.url;
+        const safeUrl = cleanSafeUrl(rawUrl);
+        if (safeUrl === null) return null;
+        if (!safeUrl) continue;
+        gallery.push({
+          url: safeUrl,
+          mediaType: typeof item === "object" && item?.mediaType === "video" ? "video" : "image",
+        });
+      }
+      cleanProject.gallery = gallery;
+    }
     if (
       !cleanProject.title ||
       !cleanProject.type ||

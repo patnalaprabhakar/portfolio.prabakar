@@ -664,6 +664,11 @@ export default function PortfolioSite({
                               ▶ VIDEO
                             </span>
                           )}
+                          {Array.isArray(project.gallery) && project.gallery.length > 0 && (
+                            <span className="archive-gallery-badge" aria-label={`${project.gallery.length} additional images`}>
+                              +{project.gallery.length} MORE
+                            </span>
+                          )}
                           {isAdmin && (
                             <div className="archive-card-actions">
                               <button

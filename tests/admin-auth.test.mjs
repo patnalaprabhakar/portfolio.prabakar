@@ -246,6 +246,35 @@ test("portfolio content validation accepts the published shape and rejects unsaf
   );
 });
 
+test("portfolio content validation accepts multi-image project galleries and rejects invalid ones", () => {
+  const validGallery = [
+    { url: "/.netlify/functions/portfolio-media?id=11111111-1111-4111-8111-111111111111", mediaType: "image" },
+    { url: "https://example.com/screen-2.png", mediaType: "image" },
+  ];
+  const validated = validateContent({
+    ...defaultPortfolioContent,
+    projects: [{ ...defaultPortfolioContent.projects[0], gallery: validGallery }],
+  });
+  assert.deepEqual(validated.projects[0].gallery, validGallery);
+
+  const unsafeGallery = validateContent({
+    ...defaultPortfolioContent,
+    projects: [{ ...defaultPortfolioContent.projects[0], gallery: [{ url: "javascript:alert(1)" }] }],
+  });
+  assert.equal(unsafeGallery, null);
+
+  const tooManyGallery = validateContent({
+    ...defaultPortfolioContent,
+    projects: [
+      {
+        ...defaultPortfolioContent.projects[0],
+        gallery: Array.from({ length: 13 }, (_, i) => ({ url: `https://example.com/${i}.png`, mediaType: "image" })),
+      },
+    ],
+  });
+  assert.equal(tooManyGallery, null);
+});
+
 test("inbox messages can be submitted publicly and managed only by a Firebase admin session", async () => {
   const messages = new Map();
   const messageStore = () => ({

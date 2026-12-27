@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PortfolioMedia from "./PortfolioMedia.jsx";
 
 export default function ProjectDetailModal({
@@ -10,25 +10,58 @@ export default function ProjectDetailModal({
   onCurate,
   ProjectVisual,
 }) {
-  const [fullMediaOpen, setFullMediaOpen] = useState(false);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(-1);
+
+  const mediaItems = useMemo(() => {
+    if (!project) return [];
+    const items = [];
+    const seen = new Set();
+    if (project.imageUrl) {
+      items.push({
+        url: project.imageUrl,
+        mediaType: project.mediaType === "video" ? "video" : "image",
+      });
+      seen.add(project.imageUrl);
+    }
+    if (Array.isArray(project.gallery)) {
+      for (const entry of project.gallery) {
+        const url = typeof entry === "string" ? entry : entry?.url;
+        if (!url || seen.has(url)) continue;
+        seen.add(url);
+        items.push({
+          url,
+          mediaType: typeof entry === "object" && entry?.mediaType === "video" ? "video" : "image",
+        });
+      }
+    }
+    return items;
+  }, [project]);
+
+  const fullMediaOpen = activeMediaIndex >= 0 && activeMediaIndex < mediaItems.length;
+  const activeMedia = fullMediaOpen ? mediaItems[activeMediaIndex] : null;
 
   useEffect(() => {
-    if (!open) {
-      setFullMediaOpen(false);
-      return;
-    }
-    setFullMediaOpen(false);
-  }, [open, project?.imageUrl]);
+    setActiveMediaIndex(-1);
+  }, [open, project?.imageUrl, project?.title]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      if (fullMediaOpen) {
-        setFullMediaOpen(false);
+      if (event.key === "Escape") {
+        if (fullMediaOpen) {
+          setActiveMediaIndex(-1);
+          return;
+        }
+        onClose();
         return;
       }
-      onClose();
+      if (fullMediaOpen && mediaItems.length > 1) {
+        if (event.key === "ArrowLeft") {
+          setActiveMediaIndex((curr) => (curr - 1 + mediaItems.length) % mediaItems.length);
+        } else if (event.key === "ArrowRight") {
+          setActiveMediaIndex((curr) => (curr + 1) % mediaItems.length);
+        }
+      }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -37,14 +70,18 @@ export default function ProjectDetailModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, fullMediaOpen, onClose]);
+  }, [open, fullMediaOpen, mediaItems.length, onClose]);
 
   if (!open || !project) return null;
 
   const badgeLabel = (project.type || categoryName || "PROJECT").toUpperCase();
   const hasLink = Boolean(project.linkUrl);
-  const isVideo = Boolean(project.imageUrl) && project.mediaType === "video";
-  const isImage = Boolean(project.imageUrl) && project.mediaType !== "video";
+  const coverItem = mediaItems[0] ?? null;
+  const isVideo = coverItem?.mediaType === "video";
+  const hasMultipleMedia = mediaItems.length > 1;
+  const openLightbox = (index = 0) => {
+    if (mediaItems.length > 0) setActiveMediaIndex(index);
+  };
 
   return (
     <div
@@ -58,20 +95,20 @@ export default function ProjectDetailModal({
     >
       <div className="pd-modal">
         <div
-          className={project.imageUrl ? "pd-hero is-expandable" : "pd-hero"}
-          onClick={project.imageUrl ? () => setFullMediaOpen(true) : undefined}
+          className={coverItem ? "pd-hero is-expandable" : "pd-hero"}
+          onClick={coverItem ? () => openLightbox(0) : undefined}
         >
-          {isVideo ? (
+          {coverItem?.mediaType === "video" ? (
             <PortfolioMedia
               as="video"
-              src={project.imageUrl}
+              src={coverItem.url}
               muted
               playsInline
               preload="metadata"
               className="pd-hero-img"
             />
-          ) : isImage ? (
-            <PortfolioMedia src={project.imageUrl} alt={project.title} className="pd-hero-img" />
+          ) : coverItem ? (
+            <PortfolioMedia src={coverItem.url} alt={project.title} className="pd-hero-img" />
           ) : ProjectVisual ? (
             <div className="pd-hero-visual">
               <ProjectVisual variant={project.visual} />
@@ -111,16 +148,22 @@ export default function ProjectDetailModal({
           <div className="pd-hero-copy">
             <span className="pd-badge">{badgeLabel}</span>
             <h2 id="pd-title">{project.title}</h2>
-            {project.imageUrl && (
+            {coverItem && (
               <button
                 type="button"
                 className={isVideo ? "pd-full-image-btn is-video-btn" : "pd-full-image-btn"}
                 onClick={(event) => {
                   event.stopPropagation();
-                  setFullMediaOpen(true);
+                  openLightbox(0);
                 }}
               >
-                {isVideo ? "▶ WATCH FULL VIDEO" : "VIEW FULL IMAGE"}
+                {isVideo
+                  ? hasMultipleMedia
+                    ? `▶ WATCH VIDEO & GALLERY (${mediaItems.length})`
+                    : "▶ WATCH FULL VIDEO"
+                  : hasMultipleMedia
+                    ? `VIEW GALLERY (${mediaItems.length})`
+                    : "VIEW FULL IMAGE"}
               </button>
             )}
           </div>
@@ -136,6 +179,33 @@ export default function ProjectDetailModal({
                 <div className="pd-divider" />
                 <p className="pd-label">EXECUTION DETAILS</p>
                 <p className="pd-execution">{project.executionDetails}</p>
+              </>
+            )}
+
+            {hasMultipleMedia && (
+              <>
+                <div className="pd-divider" />
+                <p className="pd-label">PROJECT GALLERY ({mediaItems.length})</p>
+                <div className="pd-gallery-strip">
+                  {mediaItems.map((item, index) => (
+                    <button
+                      type="button"
+                      className="pd-gallery-thumb"
+                      key={`${item.url}-${index}`}
+                      onClick={() => openLightbox(index)}
+                      aria-label={`Open project media ${index + 1} of ${mediaItems.length}`}
+                    >
+                      {item.mediaType === "video" ? (
+                        <>
+                          <PortfolioMedia as="video" src={item.url} muted playsInline preload="metadata" />
+                          <span className="pd-gallery-play" aria-hidden="true">▶</span>
+                        </>
+                      ) : (
+                        <PortfolioMedia src={item.url} alt={`${project.title} image ${index + 1}`} loading="lazy" />
+                      )}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
 
@@ -164,7 +234,7 @@ export default function ProjectDetailModal({
               <button
                 type="button"
                 className="pd-view-btn"
-                onClick={() => setFullMediaOpen(true)}
+                onClick={() => openLightbox(0)}
               >
                 WATCH FULL VIDEO
               </button>
@@ -177,13 +247,13 @@ export default function ProjectDetailModal({
               >
                 VIEW PROJECT
               </a>
-            ) : isImage ? (
+            ) : coverItem ? (
               <button
                 type="button"
                 className="pd-view-btn"
-                onClick={() => setFullMediaOpen(true)}
+                onClick={() => openLightbox(0)}
               >
-                VIEW UPLOADED IMAGE
+                {hasMultipleMedia ? `VIEW GALLERY (${mediaItems.length})` : "VIEW UPLOADED IMAGE"}
               </button>
             ) : (
               <a
@@ -207,27 +277,57 @@ export default function ProjectDetailModal({
           </aside>
         </div>
       </div>
-      {fullMediaOpen && project.imageUrl && (
+      {activeMedia && (
         <div
           className="pd-full-image-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`${project.title} full ${isVideo ? "video" : "image"}`}
+          aria-label={`${project.title} full ${activeMedia.mediaType}`}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setFullMediaOpen(false);
+            if (event.target === event.currentTarget) setActiveMediaIndex(-1);
           }}
         >
+          {mediaItems.length > 1 && (
+            <span className="pd-lightbox-counter" aria-live="polite">
+              {activeMediaIndex + 1} / {mediaItems.length}
+            </span>
+          )}
           <button
             type="button"
             className="pd-full-image-close"
-            onClick={() => setFullMediaOpen(false)}
+            onClick={() => setActiveMediaIndex(-1)}
           >
             CLOSE
           </button>
-          {isVideo ? (
+          {mediaItems.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="pd-lightbox-nav is-prev"
+                onClick={() =>
+                  setActiveMediaIndex((curr) => (curr - 1 + mediaItems.length) % mediaItems.length)
+                }
+                aria-label="Previous media"
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                className="pd-lightbox-nav is-next"
+                onClick={() =>
+                  setActiveMediaIndex((curr) => (curr + 1) % mediaItems.length)
+                }
+                aria-label="Next media"
+              >
+                →
+              </button>
+            </>
+          )}
+          {activeMedia.mediaType === "video" ? (
             <PortfolioMedia
+              key={activeMedia.url}
               as="video"
-              src={project.imageUrl}
+              src={activeMedia.url}
               controls
               autoPlay
               playsInline
@@ -235,7 +335,11 @@ export default function ProjectDetailModal({
               controlsList="nodownload"
             />
           ) : (
-            <PortfolioMedia src={project.imageUrl} alt={`${project.title} full size`} />
+            <PortfolioMedia
+              key={activeMedia.url}
+              src={activeMedia.url}
+              alt={`${project.title} media ${activeMediaIndex + 1}`}
+            />
           )}
         </div>
       )}
