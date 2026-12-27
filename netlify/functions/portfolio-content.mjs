@@ -8,6 +8,7 @@ import {
 } from "../lib/adminAuth.mjs";
 
 const allowedVisuals = new Set(["assistant", "portfolio", "collaboration"]);
+const allowedMediaTypes = new Set(["image", "video", "audio", "document"]);
 
 function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
@@ -154,7 +155,9 @@ export function validateContent(input) {
       tags: project.tags.slice(0, 12).map((tag) => cleanText(tag, 28)).filter(Boolean),
     };
     if (project.imageUrl !== undefined) cleanProject.imageUrl = imageUrl;
-    if (project.mediaType !== undefined) cleanProject.mediaType = project.mediaType === "video" ? "video" : "image";
+    if (project.mediaType !== undefined) {
+      cleanProject.mediaType = allowedMediaTypes.has(project.mediaType) ? project.mediaType : "image";
+    }
     if (project.linkUrl !== undefined) cleanProject.linkUrl = linkUrl;
     if (project.role !== undefined) cleanProject.role = cleanText(project.role, 80);
     if (project.timeline !== undefined) cleanProject.timeline = cleanText(project.timeline, 40);
@@ -171,10 +174,15 @@ export function validateContent(input) {
         const safeUrl = cleanSafeUrl(rawUrl);
         if (safeUrl === null) return null;
         if (!safeUrl) continue;
-        gallery.push({
-          url: safeUrl,
-          mediaType: typeof item === "object" && item?.mediaType === "video" ? "video" : "image",
-        });
+        const mediaType =
+          typeof item === "object" && allowedMediaTypes.has(item?.mediaType)
+            ? item.mediaType
+            : "image";
+        const entry = { url: safeUrl, mediaType };
+        if (typeof item === "object" && typeof item?.fileName === "string" && item.fileName.trim()) {
+          entry.fileName = cleanText(item.fileName, 100);
+        }
+        gallery.push(entry);
       }
       cleanProject.gallery = gallery;
     }

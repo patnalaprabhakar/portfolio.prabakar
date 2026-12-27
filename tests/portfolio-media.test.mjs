@@ -164,3 +164,22 @@ test("media route returns 413 for unchunked responses larger than 4 MB", async (
   assert.equal(response.statusCode, 413);
   assert.equal(JSON.parse(response.body).chunkCount, 2);
 });
+
+test("media upload accepts valid MP3 audio signatures and rejects invalid MP3 bytes", async () => {
+  const id3 = Buffer.from("ID3\x03\x00\x00\x00\x00\x00\x10testaudio");
+  const okId3 = await uploadHandler(
+    authenticatedEvent({ fileName: "track.mp3", contentType: "audio/mpeg", data: id3 }),
+  );
+  assert.equal(okId3.statusCode, 201);
+
+  const frame = Buffer.from([0xff, 0xfb, 0x90, 0x64, 0x00, 0x00]);
+  const okFrame = await uploadHandler(
+    authenticatedEvent({ fileName: "clip.mp3", contentType: "audio/mpeg", data: frame }),
+  );
+  assert.equal(okFrame.statusCode, 201);
+
+  const bad = await uploadHandler(
+    authenticatedEvent({ fileName: "fake.mp3", contentType: "audio/mpeg", data: Buffer.from("not audio") }),
+  );
+  assert.equal(bad.statusCode, 400);
+});

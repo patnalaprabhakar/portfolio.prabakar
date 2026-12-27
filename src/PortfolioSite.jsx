@@ -655,7 +655,21 @@ export default function PortfolioSite({
                       >
                         <div className="archive-card-media">
                           {project.imageUrl ? (
-                              project.mediaType === "video" ? <PortfolioMedia as="video" src={project.imageUrl} muted playsInline preload="metadata" /> : <PortfolioMedia src={project.imageUrl} alt={project.title} loading="lazy" />
+                              project.mediaType === "video" ? (
+                                <PortfolioMedia as="video" src={project.imageUrl} muted playsInline preload="metadata" />
+                              ) : project.mediaType === "audio" ? (
+                                <div className="gallery-file-tile is-audio is-card">
+                                  <span aria-hidden="true">♪</span>
+                                  <b>AUDIO</b>
+                                </div>
+                              ) : project.mediaType === "document" ? (
+                                <div className="gallery-file-tile is-doc is-card">
+                                  <span aria-hidden="true">PDF</span>
+                                  <b>DOCUMENT</b>
+                                </div>
+                              ) : (
+                                <PortfolioMedia src={project.imageUrl} alt={project.title} loading="lazy" />
+                              )
                           ) : (
                             <ProjectVisual variant={project.visual} />
                           )}
@@ -664,8 +678,18 @@ export default function PortfolioSite({
                               ▶ VIDEO
                             </span>
                           )}
+                          {project.imageUrl && project.mediaType === "audio" && (
+                            <span className="archive-video-badge" aria-label="Audio project">
+                              ♪ AUDIO
+                            </span>
+                          )}
+                          {project.imageUrl && project.mediaType === "document" && (
+                            <span className="archive-video-badge" aria-label="Document project">
+                              PDF
+                            </span>
+                          )}
                           {Array.isArray(project.gallery) && project.gallery.length > 0 && (
-                            <span className="archive-gallery-badge" aria-label={`${project.gallery.length} additional images`}>
+                            <span className="archive-gallery-badge" aria-label={`${project.gallery.length} additional files`}>
                               +{project.gallery.length} MORE
                             </span>
                           )}

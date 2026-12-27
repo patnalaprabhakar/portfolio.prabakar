@@ -15,6 +15,7 @@ const ALLOWED_TYPES = new Set([
   "image/webp",
   "video/mp4",
   "video/webm",
+  "audio/mpeg",
   "application/pdf",
 ]);
 
@@ -41,6 +42,11 @@ function hasValidSignature(data, contentType) {
   }
   if (contentType === "video/webm") {
     return data.length >= 4 && data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  }
+  if (contentType === "audio/mpeg") {
+    const hasId3 = data.length >= 3 && data.toString("ascii", 0, 3) === "ID3";
+    const hasMpegFrame = data.length >= 2 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0;
+    return hasId3 || hasMpegFrame;
   }
   if (contentType === "application/pdf") {
     return data.length >= 5 && data.toString("ascii", 0, 5) === "%PDF-";
@@ -100,7 +106,7 @@ export function createMediaUploadHandler({
       chunkIndex >= chunkCount
     ) {
       return jsonResponse(400, {
-        error: "Upload a JPG, PNG, WebP, MP4, WebM, or PDF file.",
+        error: "Upload a JPG, PNG, WebP, MP4, WebM, MP3, or PDF file.",
       });
     }
 

@@ -191,7 +191,7 @@ export default function ProjectModal({
           </div>
 
           <MediaUploadField
-            label="PROJECT COVER IMAGE OR VIDEO"
+            label="PROJECT COVER (IMAGE, VIDEO, MP3, OR PDF)"
             kind="media"
             value={draft.imageUrl}
             mediaType={draft.mediaType}
@@ -201,7 +201,7 @@ export default function ProjectModal({
           />
 
           <GalleryUploadField
-            label="ADDITIONAL PROJECT IMAGES (GALLERY)"
+            label="ADDITIONAL PROJECT FILES (IMAGES, VIDEOS, MP3, PDF)"
             items={draft.gallery}
             onChange={(gallery) => setDraft((curr) => ({ ...curr, gallery }))}
             onUploadingChange={setMediaUploading}

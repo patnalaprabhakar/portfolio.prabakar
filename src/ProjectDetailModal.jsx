@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import PortfolioMedia from "./PortfolioMedia.jsx";
+import PortfolioMedia, {
+  PortfolioAudioPlayer,
+  PortfolioDocumentViewer,
+} from "./PortfolioMedia.jsx";
 import VideoPlayer from "./VideoPlayer.jsx";
 
 export default function ProjectDetailModal({
@@ -15,12 +18,14 @@ export default function ProjectDetailModal({
 
   const mediaItems = useMemo(() => {
     if (!project) return [];
+    const allowed = new Set(["image", "video", "audio", "document"]);
     const items = [];
     const seen = new Set();
     if (project.imageUrl) {
       items.push({
         url: project.imageUrl,
-        mediaType: project.mediaType === "video" ? "video" : "image",
+        mediaType: allowed.has(project.mediaType) ? project.mediaType : "image",
+        fileName: project.title || "Cover media",
       });
       seen.add(project.imageUrl);
     }
@@ -29,9 +34,17 @@ export default function ProjectDetailModal({
         const url = typeof entry === "string" ? entry : entry?.url;
         if (!url || seen.has(url)) continue;
         seen.add(url);
+        const mediaType =
+          typeof entry === "object" && allowed.has(entry?.mediaType)
+            ? entry.mediaType
+            : "image";
         items.push({
           url,
-          mediaType: typeof entry === "object" && entry?.mediaType === "video" ? "video" : "image",
+          mediaType,
+          fileName:
+            typeof entry === "object" && entry?.fileName
+              ? entry.fileName
+              : `${project.title || "Project"} ${items.length + 1}`,
         });
       }
     }
@@ -79,10 +92,27 @@ export default function ProjectDetailModal({
   const hasLink = Boolean(project.linkUrl);
   const coverItem = mediaItems[0] ?? null;
   const isVideo = coverItem?.mediaType === "video";
+  const isAudio = coverItem?.mediaType === "audio";
+  const isDocument = coverItem?.mediaType === "document";
   const hasMultipleMedia = mediaItems.length > 1;
   const openLightbox = (index = 0) => {
     if (mediaItems.length > 0) setActiveMediaIndex(index);
   };
+  const primaryHeroLabel = isVideo
+    ? hasMultipleMedia
+      ? `▶ WATCH VIDEO & FILES (${mediaItems.length})`
+      : "▶ WATCH FULL VIDEO"
+    : isAudio
+      ? hasMultipleMedia
+        ? `♪ PLAY AUDIO & FILES (${mediaItems.length})`
+        : "♪ PLAY AUDIO"
+      : isDocument
+        ? hasMultipleMedia
+          ? `VIEW PDF & FILES (${mediaItems.length})`
+          : "VIEW DOCUMENT"
+        : hasMultipleMedia
+          ? `VIEW GALLERY (${mediaItems.length})`
+          : "VIEW FULL IMAGE";
 
   return (
     <div
@@ -108,6 +138,16 @@ export default function ProjectDetailModal({
               preload="metadata"
               className="pd-hero-img"
             />
+          ) : coverItem?.mediaType === "audio" ? (
+            <div className="pd-hero-file is-audio">
+              <span aria-hidden="true">♪</span>
+              <b>AUDIO PROJECT</b>
+            </div>
+          ) : coverItem?.mediaType === "document" ? (
+            <div className="pd-hero-file is-doc">
+              <span aria-hidden="true">PDF</span>
+              <b>DOCUMENT PROJECT</b>
+            </div>
           ) : coverItem ? (
             <PortfolioMedia src={coverItem.url} alt={project.title} className="pd-hero-img" />
           ) : ProjectVisual ? (
@@ -158,13 +198,7 @@ export default function ProjectDetailModal({
                   openLightbox(0);
                 }}
               >
-                {isVideo
-                  ? hasMultipleMedia
-                    ? `▶ WATCH VIDEO & GALLERY (${mediaItems.length})`
-                    : "▶ WATCH FULL VIDEO"
-                  : hasMultipleMedia
-                    ? `VIEW GALLERY (${mediaItems.length})`
-                    : "VIEW FULL IMAGE"}
+                {primaryHeroLabel}
               </button>
             )}
           </div>
@@ -201,8 +235,18 @@ export default function ProjectDetailModal({
                           <PortfolioMedia as="video" src={item.url} muted playsInline preload="metadata" />
                           <span className="pd-gallery-play" aria-hidden="true">▶</span>
                         </>
+                      ) : item.mediaType === "audio" ? (
+                        <div className="gallery-file-tile is-audio">
+                          <span aria-hidden="true">♪</span>
+                          <b>{item.fileName || "MP3 AUDIO"}</b>
+                        </div>
+                      ) : item.mediaType === "document" ? (
+                        <div className="gallery-file-tile is-doc">
+                          <span aria-hidden="true">PDF</span>
+                          <b>{item.fileName || "DOCUMENT"}</b>
+                        </div>
                       ) : (
-                        <PortfolioMedia src={item.url} alt={`${project.title} image ${index + 1}`} loading="lazy" />
+                        <PortfolioMedia src={item.url} alt={item.fileName || `${project.title} image ${index + 1}`} loading="lazy" />
                       )}
                     </button>
                   ))}
@@ -231,13 +275,13 @@ export default function ProjectDetailModal({
               </div>
             </div>
 
-            {isVideo ? (
+            {isVideo || isAudio || isDocument ? (
               <button
                 type="button"
                 className="pd-view-btn"
                 onClick={() => openLightbox(0)}
               >
-                WATCH FULL VIDEO
+                {isVideo ? "WATCH FULL VIDEO" : isAudio ? "PLAY AUDIO" : "VIEW DOCUMENT"}
               </button>
             ) : hasLink ? (
               <a
@@ -265,7 +309,7 @@ export default function ProjectDetailModal({
                 INQUIRE ABOUT PROJECT
               </a>
             )}
-            {isVideo && hasLink && (
+            {(isVideo || isAudio || isDocument) && hasLink && (
               <a
                 className="pd-view-btn pd-view-btn-secondary"
                 href={project.linkUrl}
@@ -330,11 +374,24 @@ export default function ProjectDetailModal({
               src={activeMedia.url}
               autoPlay
             />
+          ) : activeMedia.mediaType === "audio" ? (
+            <PortfolioAudioPlayer
+              key={activeMedia.url}
+              src={activeMedia.url}
+              title={activeMedia.fileName || `${project.title} audio`}
+              autoPlay
+            />
+          ) : activeMedia.mediaType === "document" ? (
+            <PortfolioDocumentViewer
+              key={activeMedia.url}
+              src={activeMedia.url}
+              title={activeMedia.fileName || `${project.title}.pdf`}
+            />
           ) : (
             <PortfolioMedia
               key={activeMedia.url}
               src={activeMedia.url}
-              alt={`${project.title} media ${activeMediaIndex + 1}`}
+              alt={activeMedia.fileName || `${project.title} media ${activeMediaIndex + 1}`}
             />
           )}
         </div>

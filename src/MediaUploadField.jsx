@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import PortfolioMedia, { usePortfolioMediaUrl } from "./PortfolioMedia.jsx";
+import PortfolioMedia, {
+  PortfolioAudioPlayer,
+  PortfolioDocumentViewer,
+  usePortfolioMediaUrl,
+} from "./PortfolioMedia.jsx";
 import VideoPlayer from "./VideoPlayer.jsx";
 
 const MAX_FILE_SIZE = 60 * 1024 * 1024;
@@ -11,8 +15,8 @@ const FILE_TYPES = {
     description: "JPG, PNG, or WebP · max 60 MB",
   },
   media: {
-    accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm",
-    description: "JPG, PNG, WebP, MP4, or WebM · max 60 MB",
+    accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp3,application/pdf",
+    description: "JPG, PNG, WebP, MP4, WebM, MP3, or PDF · max 60 MB",
   },
   pdf: {
     accept: "application/pdf",
@@ -20,7 +24,25 @@ const FILE_TYPES = {
   },
 };
 
+function normalizeUploadMimeType(file) {
+  const type = (file?.type || "").toLowerCase();
+  if (type === "audio/mp3" || type === "audio/x-mp3" || type === "audio/mpeg3") {
+    return "audio/mpeg";
+  }
+  if (!type && /\.mp3$/i.test(file?.name || "")) return "audio/mpeg";
+  if (!type && /\.pdf$/i.test(file?.name || "")) return "application/pdf";
+  return type;
+}
+
+function classifyMediaType(mimeType) {
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "audio";
+  if (mimeType === "application/pdf") return "document";
+  return "image";
+}
+
 export async function uploadPortfolioMediaFile(file) {
+  const mimeType = normalizeUploadMimeType(file);
   const uploadId = crypto.randomUUID();
   const chunkCount = Math.ceil(file.size / UPLOAD_CHUNK_SIZE);
   let result;
@@ -30,7 +52,7 @@ export async function uploadPortfolioMediaFile(file) {
       method: "POST",
       credentials: "same-origin",
       headers: {
-        "content-type": file.type,
+        "content-type": mimeType,
         "x-file-name": encodeURIComponent(file.name),
         "x-upload-id": uploadId,
         "x-chunk-index": String(chunkIndex),
@@ -59,12 +81,13 @@ export async function uploadPortfolioMediaFile(file) {
   }
   return {
     url: result.url,
-    mediaType: file.type.startsWith("video/") ? "video" : "image",
+    mediaType: classifyMediaType(mimeType),
+    fileName: (file.name || "file").slice(0, 100),
   };
 }
 
 export function GalleryUploadField({
-  label = "ADDITIONAL PROJECT IMAGES (GALLERY)",
+  label = "ADDITIONAL PROJECT FILES (IMAGES, VIDEOS, MP3, PDF)",
   items = [],
   onChange,
   onUploadingChange,
@@ -76,7 +99,7 @@ export function GalleryUploadField({
 
   const safeItems = Array.isArray(items) ? items : [];
   const remaining = Math.max(0, MAX_GALLERY_ITEMS - safeItems.length);
-  const accepted = FILE_TYPES.image.accept.split(",");
+  const accepted = FILE_TYPES.media.accept.split(",");
 
   const handleFilesChange = async (event) => {
     const files = Array.from(event.target.files ?? []);
@@ -85,7 +108,7 @@ export function GalleryUploadField({
     setError("");
 
     if (files.length > remaining) {
-      setError(`You can add up to ${remaining} more image${remaining === 1 ? "" : "s"} (max ${MAX_GALLERY_ITEMS} per project).`);
+      setError(`You can add up to ${remaining} more file${remaining === 1 ? "" : "s"} (max ${MAX_GALLERY_ITEMS} per project).`);
       return;
     }
 
@@ -94,8 +117,9 @@ export function GalleryUploadField({
         setError(`"${file.name}" is larger than 60 MB.`);
         return;
       }
-      if (!accepted.includes(file.type)) {
-        setError(`"${file.name}" must be a JPG, PNG, or WebP image.`);
+      const mimeType = normalizeUploadMimeType(file);
+      if (!accepted.includes(mimeType)) {
+        setError(`"${file.name}" must be a JPG, PNG, WebP, MP4, WebM, MP3, or PDF file.`);
         return;
       }
     }
@@ -105,7 +129,7 @@ export function GalleryUploadField({
     const uploaded = [];
     try {
       for (let index = 0; index < files.length; index += 1) {
-        setProgress(`Uploading image ${index + 1} of ${files.length}...`);
+        setProgress(`Uploading file ${index + 1} of ${files.length}: ${files[index].name}...`);
         uploaded.push(await uploadPortfolioMediaFile(files[index]));
       }
       onChange([...safeItems, ...uploaded]);
@@ -113,7 +137,7 @@ export function GalleryUploadField({
       if (uploaded.length > 0) {
         onChange([...safeItems, ...uploaded]);
       }
-      setError(uploadError instanceof Error ? uploadError.message : "Image upload failed.");
+      setError(uploadError instanceof Error ? uploadError.message : "Upload failed.");
     } finally {
       setUploading(false);
       setProgress("");
@@ -143,7 +167,7 @@ export function GalleryUploadField({
         <input
           type="file"
           multiple
-          accept={FILE_TYPES.image.accept}
+          accept={FILE_TYPES.media.accept}
           aria-label={label}
           disabled={uploading || remaining === 0}
           onChange={handleFilesChange}
@@ -152,8 +176,8 @@ export function GalleryUploadField({
           {uploading
             ? progress
             : remaining === 0
-              ? `Maximum ${MAX_GALLERY_ITEMS} gallery images reached.`
-              : `Select one or multiple JPG, PNG, or WebP images · max 60 MB each · stored in Turso`}
+              ? `Maximum ${MAX_GALLERY_ITEMS} additional files reached.`
+              : `Select one or multiple images, videos (MP4/WebM), audio (MP3), or PDFs · max 60 MB each · stored in Turso`}
         </span>
       </label>
 
@@ -165,12 +189,25 @@ export function GalleryUploadField({
                 type="button"
                 className="gallery-thumb-preview"
                 onClick={() => setPreviewIndex(index)}
-                aria-label={`View gallery image ${index + 1}`}
+                aria-label={`View uploaded ${item.mediaType || "image"} ${index + 1}`}
               >
                 {item.mediaType === "video" ? (
-                  <PortfolioMedia as="video" src={item.url} muted playsInline preload="metadata" />
+                  <>
+                    <PortfolioMedia as="video" src={item.url} muted playsInline preload="metadata" />
+                    <span className="pd-gallery-play" aria-hidden="true">▶</span>
+                  </>
+                ) : item.mediaType === "audio" ? (
+                  <div className="gallery-file-tile is-audio">
+                    <span aria-hidden="true">♪</span>
+                    <b>{item.fileName || "MP3 AUDIO"}</b>
+                  </div>
+                ) : item.mediaType === "document" ? (
+                  <div className="gallery-file-tile is-doc">
+                    <span aria-hidden="true">PDF</span>
+                    <b>{item.fileName || "DOCUMENT"}</b>
+                  </div>
                 ) : (
-                  <PortfolioMedia src={item.url} alt={`Gallery image ${index + 1}`} />
+                  <PortfolioMedia src={item.url} alt={item.fileName || `Gallery image ${index + 1}`} />
                 )}
               </button>
               <div className="gallery-thumb-actions">
@@ -178,7 +215,7 @@ export function GalleryUploadField({
                   type="button"
                   onClick={() => moveItem(index, index - 1)}
                   disabled={uploading || index === 0}
-                  aria-label={`Move gallery image ${index + 1} left`}
+                  aria-label={`Move file ${index + 1} left`}
                   title="Move left"
                 >
                   ←
@@ -187,7 +224,7 @@ export function GalleryUploadField({
                   type="button"
                   onClick={() => moveItem(index, index + 1)}
                   disabled={uploading || index === safeItems.length - 1}
-                  aria-label={`Move gallery image ${index + 1} right`}
+                  aria-label={`Move file ${index + 1} right`}
                   title="Move right"
                 >
                   →
@@ -197,7 +234,7 @@ export function GalleryUploadField({
                   className="is-danger"
                   onClick={() => removeItem(index)}
                   disabled={uploading}
-                  aria-label={`Remove gallery image ${index + 1}`}
+                  aria-label={`Remove file ${index + 1}`}
                   title="Remove"
                 >
                   ×
@@ -213,7 +250,7 @@ export function GalleryUploadField({
           className="media-viewer-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`Gallery preview ${previewIndex + 1}`}
+          aria-label={`File preview ${previewIndex + 1}`}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setPreviewIndex(-1);
           }}
@@ -224,8 +261,19 @@ export function GalleryUploadField({
             </button>
             {previewItem.mediaType === "video" ? (
               <VideoPlayer src={previewItem.url} autoPlay />
+            ) : previewItem.mediaType === "audio" ? (
+              <PortfolioAudioPlayer
+                src={previewItem.url}
+                title={previewItem.fileName || `Audio ${previewIndex + 1}`}
+                autoPlay
+              />
+            ) : previewItem.mediaType === "document" ? (
+              <PortfolioDocumentViewer
+                src={previewItem.url}
+                title={previewItem.fileName || `Document ${previewIndex + 1}.pdf`}
+              />
             ) : (
-              <PortfolioMedia src={previewItem.url} alt={`Gallery image ${previewIndex + 1} full size`} />
+              <PortfolioMedia src={previewItem.url} alt={previewItem.fileName || `Gallery image ${previewIndex + 1} full size`} />
             )}
           </div>
         </div>
@@ -253,7 +301,13 @@ export default function MediaUploadField({
   const hasExternalValue =
     value && !value.startsWith("/.netlify/functions/portfolio-media?id=");
   const removeLabel =
-    kind === "pdf" ? "REMOVE PDF" : mediaType === "video" ? "REMOVE VIDEO" : "REMOVE IMAGE";
+    kind === "pdf" || mediaType === "document"
+      ? "REMOVE PDF"
+      : mediaType === "video"
+        ? "REMOVE VIDEO"
+        : mediaType === "audio"
+          ? "REMOVE AUDIO"
+          : "REMOVE IMAGE";
 
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
@@ -265,8 +319,9 @@ export default function MediaUploadField({
       setError("Choose a file no larger than 60 MB.");
       return;
     }
-    if (!fileType.accept.split(",").includes(file.type)) {
-      setError(`Choose a supported ${kind === "pdf" ? "PDF" : "image or video"} file.`);
+    const mimeType = normalizeUploadMimeType(file);
+    if (!fileType.accept.split(",").includes(mimeType)) {
+      setError(`Choose a supported ${kind === "pdf" ? "PDF" : "image, video, MP3, or PDF"} file.`);
       return;
     }
 
@@ -323,10 +378,22 @@ export default function MediaUploadField({
           >
             {mediaType === "video" ? (
               <PortfolioMedia as="video" className="media-upload-preview" src={value} muted playsInline preload="metadata" />
+            ) : mediaType === "audio" ? (
+              <div className="gallery-file-tile is-audio media-upload-preview">
+                <span aria-hidden="true">♪</span>
+                <b>MP3 AUDIO</b>
+              </div>
+            ) : mediaType === "document" ? (
+              <div className="gallery-file-tile is-doc media-upload-preview">
+                <span aria-hidden="true">PDF</span>
+                <b>PDF DOCUMENT</b>
+              </div>
             ) : (
               <PortfolioMedia className="media-upload-preview" src={value} alt={`${label} preview`} />
             )}
-            <span>VIEW {mediaType === "video" ? "VIDEO" : "IMAGE"}</span>
+            <span>
+              VIEW {mediaType === "video" ? "VIDEO" : mediaType === "audio" ? "AUDIO" : mediaType === "document" ? "DOCUMENT" : "IMAGE"}
+            </span>
           </button>
         ) : (
           <div className="media-document-actions">
@@ -366,6 +433,10 @@ export default function MediaUploadField({
               <iframe className="media-document-preview" src={documentUrl} title={`${label} preview`} />
             ) : mediaType === "video" ? (
               <VideoPlayer src={value} autoPlay />
+            ) : mediaType === "audio" ? (
+              <PortfolioAudioPlayer src={value} title={label} autoPlay />
+            ) : mediaType === "document" ? (
+              <PortfolioDocumentViewer src={value} title={label} />
             ) : (
               <PortfolioMedia src={value} alt={`${label} full size`} />
             )}

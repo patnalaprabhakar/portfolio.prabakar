@@ -249,7 +249,9 @@ test("portfolio content validation accepts the published shape and rejects unsaf
 test("portfolio content validation accepts multi-image project galleries and rejects invalid ones", () => {
   const validGallery = [
     { url: "/.netlify/functions/portfolio-media?id=11111111-1111-4111-8111-111111111111", mediaType: "image" },
-    { url: "https://example.com/screen-2.png", mediaType: "image" },
+    { url: "https://example.com/demo.mp4", mediaType: "video", fileName: "demo.mp4" },
+    { url: "https://example.com/track.mp3", mediaType: "audio", fileName: "track.mp3" },
+    { url: "https://example.com/spec.pdf", mediaType: "document", fileName: "spec.pdf" },
   ];
   const validated = validateContent({
     ...defaultPortfolioContent,
