@@ -2775,19 +2775,24 @@ button.media-upload-current {
   position: fixed;
   z-index: 1300;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 32px;
-  background: rgba(0,0,0,.96);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 68px 84px 58px;
+  background: rgba(0, 0, 0, 0.96);
+  overflow: hidden;
 }
-.pd-full-image-backdrop img,
-.pd-full-image-backdrop video {
-  max-width: min(1280px, 100%);
-  max-height: 100%;
+.pd-full-image-backdrop > img {
+  max-width: 100%;
+  max-height: calc(100vh - 126px);
   object-fit: contain;
   border-radius: 8px;
 }
-.pd-full-image-backdrop video {
+.pd-full-image-backdrop > video {
+  max-width: min(1280px, 100%);
+  max-height: calc(100vh - 126px);
+  object-fit: contain;
+  border-radius: 8px;
   width: 100%;
   background: #000;
 }
@@ -2951,8 +2956,8 @@ button.media-upload-current {
 .vp-container {
   display: flex;
   flex-direction: column;
-  width: min(1160px, 100%);
-  max-height: calc(100vh - 96px);
+  width: min(1040px, 100%);
+  max-height: calc(100vh - 126px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   overflow: hidden;
@@ -2969,19 +2974,27 @@ button.media-upload-current {
 .vp-stage {
   position: relative;
   flex: 1 1 auto;
-  min-height: 220px;
-  display: grid;
-  place-items: center;
+  min-height: 0;
+  max-height: calc(100vh - 236px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: #000;
   overflow: hidden;
   cursor: pointer;
 }
-.vp-video {
-  width: 100%;
-  height: 100%;
-  max-height: calc(100vh - 210px);
+.vp-video,
+.pd-full-image-backdrop video.vp-video,
+.media-viewer-panel video.vp-video {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 236px);
   object-fit: contain;
   display: block;
+}
+.vp-container:fullscreen .vp-stage {
+  max-height: none;
 }
 .vp-container:fullscreen .vp-video {
   max-height: calc(100vh - 110px);
@@ -3012,11 +3025,14 @@ button.media-upload-current {
 }
 .vp-controls {
   flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  width: 100%;
   display: grid;
   gap: 10px;
   padding: 14px 18px 16px;
-  background: rgba(11, 14, 21, 0.98);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0b0e15;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .vp-progress-row {
   display: grid;
@@ -3126,11 +3142,22 @@ button.media-upload-current {
   width: 78px;
 }
 @media (max-width: 640px) {
+  .pd-full-image-backdrop {
+    padding: 62px 12px 62px;
+  }
   .vp-volume-slider {
     width: 56px;
   }
   .vp-controls {
     padding: 12px;
+  }
+  .vp-container {
+    max-height: calc(100vh - 124px);
+  }
+  .vp-stage,
+  .vp-video,
+  .pd-full-image-backdrop video.vp-video {
+    max-height: calc(100vh - 260px);
   }
 }
 .gallery-file-tile {
@@ -3189,14 +3216,23 @@ button.media-upload-current {
   color: rgba(255, 255, 255, 0.72);
 }
 .media-audio-card {
-  width: min(560px, 94vw);
+  width: min(640px, 94vw);
   display: grid;
   gap: 18px;
-  padding: 28px;
+  padding: 24px 24px 0;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 16px;
+  overflow: hidden;
   background: linear-gradient(160deg, rgba(20, 27, 42, 0.96), rgba(8, 10, 15, 0.98));
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+}
+.media-audio-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.media-audio-controls {
+  margin: 0 -24px;
 }
 .media-audio-icon {
   width: 56px;

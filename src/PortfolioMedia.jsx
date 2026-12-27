@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export function usePortfolioMediaUrl(source) {
   const [url, setUrl] = useState(source || "");
@@ -66,19 +66,228 @@ export default function PortfolioMedia({ as = "img", src, ...props }) {
   return React.createElement(as, { ...props, src: url });
 }
 
+const AUDIO_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function formatMediaTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.floor(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 export function PortfolioAudioPlayer({ src, title = "Audio Track", autoPlay = false }) {
   const url = usePortfolioMediaUrl(src);
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [loop, setLoop] = useState(false);
+
+  useEffect(() => {
+    setPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [url]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !url || !autoPlay) return;
+    audio.play().catch(() => setPlaying(false));
+  }, [url, autoPlay]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (event.code === "Space" || event.key === "k" || event.key === "K") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
+      } else if (event.key === "m" || event.key === "M") {
+        audio.muted = !audio.muted;
+        setMuted(audio.muted);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const togglePlay = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+  };
+
+  const skip = (delta) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta));
+    setCurrentTime(audio.currentTime);
+  };
+
+  const handleSeek = (event) => {
+    const audio = audioRef.current;
+    const next = Number(event.target.value);
+    if (!audio || !Number.isFinite(next)) return;
+    audio.currentTime = next;
+    setCurrentTime(next);
+  };
+
+  const toggleMute = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const nextMuted = !muted;
+    audio.muted = nextMuted;
+    setMuted(nextMuted);
+    if (!nextMuted && audio.volume === 0) {
+      audio.volume = 0.8;
+      setVolume(0.8);
+    }
+  };
+
+  const handleVolume = (event) => {
+    const audio = audioRef.current;
+    const next = Number(event.target.value);
+    if (!audio) return;
+    audio.volume = next;
+    audio.muted = next === 0;
+    setVolume(next);
+    setMuted(next === 0);
+  };
+
+  const cycleSpeed = () => {
+    const audio = audioRef.current;
+    const nextSpeed = AUDIO_SPEEDS[(AUDIO_SPEEDS.indexOf(speed) + 1) % AUDIO_SPEEDS.length];
+    setSpeed(nextSpeed);
+    if (audio) audio.playbackRate = nextSpeed;
+  };
+
+  const toggleLoop = () => {
+    const audio = audioRef.current;
+    const next = !loop;
+    setLoop(next);
+    if (audio) audio.loop = next;
+  };
+
+  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
   return (
     <div className="media-audio-card" onClick={(event) => event.stopPropagation()}>
-      <div className="media-audio-icon" aria-hidden="true">♪</div>
-      <div className="media-audio-meta">
-        <span className="media-audio-kicker">AUDIO FILE</span>
-        <strong>{title}</strong>
+      <div className="media-audio-top">
+        <div className="media-audio-icon" aria-hidden="true">♪</div>
+        <div className="media-audio-meta">
+          <span className="media-audio-kicker">MP3 / AUDIO PLAYER</span>
+          <strong>{title}</strong>
+        </div>
       </div>
+
       {url ? (
-        <audio controls autoPlay={autoPlay} preload="auto" src={url} className="media-audio-el" />
+        <>
+          <audio
+            ref={audioRef}
+            preload="auto"
+            src={url}
+            loop={loop}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => setPlaying(false)}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => {
+              setDuration(e.currentTarget.duration || 0);
+              e.currentTarget.playbackRate = speed;
+              e.currentTarget.volume = volume;
+              e.currentTarget.muted = muted;
+            }}
+            onDurationChange={(e) => setDuration(e.currentTarget.duration || 0)}
+            onVolumeChange={(e) => {
+              setVolume(e.currentTarget.volume);
+              setMuted(e.currentTarget.muted);
+            }}
+          />
+          <div className="vp-controls media-audio-controls">
+            <div className="vp-progress-row">
+              <span className="vp-time">{formatMediaTime(currentTime)}</span>
+              <input
+                type="range"
+                className="vp-seek"
+                min="0"
+                max={duration || 0}
+                step="0.1"
+                value={Math.min(currentTime, duration || 0)}
+                onChange={handleSeek}
+                aria-label="Seek audio"
+                style={{ "--vp-progress": `${progressPct}%` }}
+              />
+              <span className="vp-time">{formatMediaTime(duration)}</span>
+            </div>
+
+            <div className="vp-buttons-row">
+              <div className="vp-group">
+                <button
+                  type="button"
+                  className="vp-btn vp-btn-play"
+                  onClick={togglePlay}
+                  aria-label={playing ? "Pause audio" : "Play audio"}
+                >
+                  {playing ? (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="4" width="4" height="16" rx="1" />
+                      <rect x="14" y="4" width="4" height="16" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="6,4 20,12 6,20" />
+                    </svg>
+                  )}
+                  <span>{playing ? "PAUSE" : "PLAY"}</span>
+                </button>
+                <button type="button" className="vp-btn" onClick={() => skip(-10)} aria-label="Back 10 seconds">
+                  −10s
+                </button>
+                <button type="button" className="vp-btn" onClick={() => skip(10)} aria-label="Forward 10 seconds">
+                  +10s
+                </button>
+                <div className="vp-volume">
+                  <button type="button" className="vp-btn vp-btn-icon" onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
+                    {muted || volume === 0 ? "🔇" : "🔊"}
+                  </button>
+                  <input
+                    type="range"
+                    className="vp-volume-slider"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={muted ? 0 : volume}
+                    onChange={handleVolume}
+                    aria-label="Volume"
+                  />
+                </div>
+              </div>
+              <div className="vp-group">
+                <button type="button" className="vp-btn" onClick={cycleSpeed} aria-label="Playback speed">
+                  {speed}×
+                </button>
+                <button
+                  type="button"
+                  className={loop ? "vp-btn is-active" : "vp-btn"}
+                  onClick={toggleLoop}
+                  aria-label="Toggle loop"
+                  aria-pressed={loop}
+                >
+                  LOOP
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
-        <p className="media-audio-loading">Loading audio...</p>
+        <p className="media-audio-loading" style={{ paddingBottom: 24 }}>Loading audio...</p>
       )}
     </div>
   );
