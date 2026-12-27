@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import PortfolioMedia, { usePortfolioMediaUrl } from "./PortfolioMedia.jsx";
+import VideoPlayer from "./VideoPlayer.jsx";
 
 const MAX_FILE_SIZE = 60 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
@@ -222,7 +223,7 @@ export function GalleryUploadField({
               CLOSE
             </button>
             {previewItem.mediaType === "video" ? (
-              <PortfolioMedia as="video" src={previewItem.url} controls autoPlay playsInline />
+              <VideoPlayer src={previewItem.url} autoPlay />
             ) : (
               <PortfolioMedia src={previewItem.url} alt={`Gallery image ${previewIndex + 1} full size`} />
             )}
@@ -364,7 +365,7 @@ export default function MediaUploadField({
             {kind === "pdf" ? (
               <iframe className="media-document-preview" src={documentUrl} title={`${label} preview`} />
             ) : mediaType === "video" ? (
-              <PortfolioMedia as="video" src={value} controls autoPlay playsInline />
+              <VideoPlayer src={value} autoPlay />
             ) : (
               <PortfolioMedia src={value} alt={`${label} full size`} />
             )}

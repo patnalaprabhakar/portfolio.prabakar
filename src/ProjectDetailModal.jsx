@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import PortfolioMedia from "./PortfolioMedia.jsx";
+import VideoPlayer from "./VideoPlayer.jsx";
 
 export default function ProjectDetailModal({
   open,
@@ -324,15 +325,10 @@ export default function ProjectDetailModal({
             </>
           )}
           {activeMedia.mediaType === "video" ? (
-            <PortfolioMedia
+            <VideoPlayer
               key={activeMedia.url}
-              as="video"
               src={activeMedia.url}
-              controls
               autoPlay
-              playsInline
-              preload="auto"
-              controlsList="nodownload"
             />
           ) : (
             <PortfolioMedia

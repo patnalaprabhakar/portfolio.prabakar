@@ -2948,6 +2948,191 @@ button.media-upload-current {
 .pd-lightbox-nav.is-next {
   right: 24px;
 }
+.vp-container {
+  display: flex;
+  flex-direction: column;
+  width: min(1160px, 100%);
+  max-height: calc(100vh - 96px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #080a0f;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+}
+.vp-container:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+.vp-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  background: #000;
+  overflow: hidden;
+  cursor: pointer;
+}
+.vp-video {
+  width: 100%;
+  height: 100%;
+  max-height: calc(100vh - 210px);
+  object-fit: contain;
+  display: block;
+}
+.vp-container:fullscreen .vp-video {
+  max-height: calc(100vh - 110px);
+}
+.vp-loading {
+  padding: 60px 24px;
+  color: rgba(255, 255, 255, 0.7);
+  font: 600 13px/1.4 "DM Sans", sans-serif;
+}
+.vp-center-play {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  padding-left: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(12, 16, 24, 0.82);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 150ms ease, background 150ms ease;
+}
+.vp-center-play:hover {
+  transform: scale(1.06);
+  background: rgba(59, 130, 246, 0.88);
+}
+.vp-controls {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px 16px;
+  background: rgba(11, 14, 21, 0.98);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.vp-progress-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.vp-time {
+  min-width: 38px;
+  color: rgba(255, 255, 255, 0.78);
+  font: 600 11px/1 "DM Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.vp-seek,
+.vp-volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+.vp-seek {
+  background: linear-gradient(
+    to right,
+    #3b82f6 0%,
+    #3b82f6 var(--vp-progress, 0%),
+    rgba(255, 255, 255, 0.2) var(--vp-progress, 0%),
+    rgba(255, 255, 255, 0.2) 100%
+  );
+}
+.vp-seek::-webkit-slider-thumb,
+.vp-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #3b82f6;
+  cursor: pointer;
+}
+.vp-seek::-moz-range-thumb,
+.vp-volume-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #3b82f6;
+  cursor: pointer;
+}
+.vp-buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vp-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  font: 700 10px/1 "DM Sans", sans-serif;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.vp-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.vp-btn-play {
+  background: rgba(59, 130, 246, 0.9);
+  border-color: rgba(96, 165, 250, 0.7);
+  min-width: 82px;
+  justify-content: center;
+}
+.vp-btn-play:hover {
+  background: #2563eb;
+}
+.vp-btn-icon {
+  padding: 8px;
+}
+.vp-btn.is-active {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #6ee7b7;
+}
+.vp-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vp-volume-slider {
+  width: 78px;
+}
+@media (max-width: 640px) {
+  .vp-volume-slider {
+    width: 56px;
+  }
+  .vp-controls {
+    padding: 12px;
+  }
+}
 .pd-body {
   display: grid;
   grid-template-columns: 1.55fr 0.65fr;
