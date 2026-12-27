@@ -57,7 +57,8 @@ function authErrorMessage(error) {
     return "Enable Google and Email/Password providers in Firebase Authentication.";
   }
   if (code === "auth/unauthorized-domain") {
-    return "Authorize this hostname in Firebase Console → Authentication → Settings → Authorized domains. For Netlify production, add portfolio-prabakar.netlify.app; add localhost only for local development.";
+    const host = typeof window !== "undefined" ? window.location.hostname : "prabhakar-patnala-portfolio.netlify.app";
+    return `Authorize "${host}" in Firebase Console → Authentication → Settings → Authorized domains (project port-c13c3).`;
   }
   if (code === "auth/account-exists-with-different-credential") {
     return "This email already has an email/password account. Sign in with that password to connect Google.";

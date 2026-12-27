@@ -57,9 +57,8 @@ Blobs data until the new deployment is confirmed.
    select a project and add a **Web app**.
 2. Open **Authentication → Sign-in method** and enable **Google** and
    **Email/Password**. Under **Settings → Authorized domains**, add
-   `portfolio-prabakar.netlify.app` for the current production Netlify site.
-   Keep `prabhakar-portfolio-main.netlify.app` authorized while the previous
-   site is still in use. Add `localhost` only for local development. Firebase owns this allowlist;
+   `prabhakar-patnala-portfolio.netlify.app` for the current production Netlify site.
+   Keep previous Netlify domains authorized only while those sites are still in use. Add `localhost` only for local development. Firebase owns this allowlist;
    Netlify environment variables cannot authorize a Firebase sign-in domain.
 3. Set `ADMIN_EMAIL` to the intended Google account. First Google sign-in
    creates its Firebase account automatically, but the server grants portfolio
