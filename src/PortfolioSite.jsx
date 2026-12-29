@@ -458,10 +458,6 @@ export default function PortfolioSite({
 
   const handleSaveProject = async (projectData) => {
     if (projectModal.mode === "create") {
-      if (content.projects.length >= 12) {
-        setProjectError("Maximum of 12 projects reached. Delete one first.");
-        return;
-      }
       await persistProjects([...content.projects, projectData], "New project added.");
     } else if (projectModal.index >= 0) {
       const nextProjects = content.projects.map((item, idx) =>
@@ -683,7 +679,7 @@ export default function PortfolioSite({
                       type="button"
                       className="archive-new-entry-btn"
                       onClick={() => openNewProject(category)}
-                      disabled={projectBusy || content.projects.length >= 12}
+                      disabled={projectBusy}
                     >
                       + NEW ENTRY
                     </button>

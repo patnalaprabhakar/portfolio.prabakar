@@ -229,6 +229,11 @@ test("sign-out clears the secure admin cookie", async () => {
 test("portfolio content validation accepts the published shape and rejects unsafe URLs", () => {
   assert.deepEqual(validateContent(defaultPortfolioContent), defaultPortfolioContent);
   assert.deepEqual(validateContent({ ...defaultPortfolioContent, projects: [] }).projects, []);
+  const manyProjects = Array.from({ length: 13 }, (_, index) => ({
+    ...defaultPortfolioContent.projects[0],
+    title: `Project ${index + 1}`,
+  }));
+  assert.equal(validateContent({ ...defaultPortfolioContent, projects: manyProjects }).projects.length, 13);
   const withCategory = validateContent({
     ...defaultPortfolioContent,
     projects: [{ ...defaultPortfolioContent.projects[0], category: "Video project" }],

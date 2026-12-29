@@ -179,7 +179,7 @@ export function validateContent(input) {
     }
   }
 
-  if (!Array.isArray(input.projects) || input.projects.length > 12) {
+  if (!Array.isArray(input.projects)) {
     return null;
   }
 
