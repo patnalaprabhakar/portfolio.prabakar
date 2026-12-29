@@ -265,6 +265,69 @@ test("portfolio content GET preserves an empty projects archive instead of resto
   assert.deepEqual(JSON.parse(response.body).projects, []);
 });
 
+test("portfolio content PUT and GET persist n projects (including payloads over 256 KB)", async () => {
+  const login = await authHandler(loginRequest());
+  const cookie = login.headers["set-cookie"].split(";")[0];
+  const headers = {
+    cookie,
+    origin: "https://portfolio.example.com",
+    host: "portfolio.example.com",
+  };
+
+  // Save 50 projects
+  const projects50 = Array.from({ length: 50 }, (_, index) => ({
+    ...defaultPortfolioContent.projects[0],
+    title: `Project ${index + 1}`,
+    category: index % 2 === 0 ? "UI/UX projects" : "Video project",
+  }));
+  const put50 = await contentHandler({
+    httpMethod: "PUT",
+    headers,
+    body: JSON.stringify({ ...defaultPortfolioContent, projects: projects50 }),
+  });
+  assert.equal(put50.statusCode, 200);
+  assert.equal(JSON.parse(put50.body).content.projects.length, 50);
+
+  const get50 = await contentHandler({ httpMethod: "GET", headers: {} });
+  assert.equal(get50.statusCode, 200);
+  const loaded50 = JSON.parse(get50.body).projects;
+  assert.equal(loaded50.length, 50);
+  assert.equal(loaded50[49].title, "Project 50");
+
+  // Save 200 large projects exceeding the old 256 KB cap
+  const projects200 = Array.from({ length: 200 }, (_, index) => ({
+    ...defaultPortfolioContent.projects[0],
+    title: `Large Project ${index + 1}`,
+    description: `Detailed project narrative ${index + 1}. `.repeat(10).trim(),
+    executionDetails: `Execution step details ${index + 1}. `.repeat(20).trim(),
+    gallery: Array.from({ length: 4 }, (_, g) => ({
+      url: `https://example.com/p${index + 1}-img${g + 1}.jpg`,
+      mediaType: "image",
+      fileName: `project-${index + 1}-img-${g + 1}.jpg`,
+    })),
+  }));
+  const body200 = JSON.stringify({ ...defaultPortfolioContent, projects: projects200 });
+  assert.ok(Buffer.byteLength(body200, "utf8") > 256000, "Expected payload > 256 KB");
+
+  const put200 = await contentHandler({ httpMethod: "PUT", headers, body: body200 });
+  assert.equal(put200.statusCode, 200);
+  assert.equal(JSON.parse(put200.body).content.projects.length, 200);
+
+  const get200 = await contentHandler({ httpMethod: "GET", headers: {} });
+  assert.equal(get200.statusCode, 200);
+  assert.equal(JSON.parse(get200.body).projects.length, 200);
+  assert.equal(JSON.parse(get200.body).projects[199].title, "Large Project 200");
+
+  // Reject payloads exceeding 4 MB
+  const oversized = await contentHandler({
+    httpMethod: "PUT",
+    headers,
+    body: "x".repeat(4 * 1024 * 1024 + 1),
+  });
+  assert.equal(oversized.statusCode, 400);
+  assert.match(JSON.parse(oversized.body).error, /4 MB/);
+});
+
 test("portfolio content validation accepts structured customTabs sections and rejects unsafe URLs", () => {
   const certTab = {
     id: "certifications_1",

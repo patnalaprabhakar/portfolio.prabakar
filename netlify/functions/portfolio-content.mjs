@@ -7,6 +7,7 @@ import {
   jsonResponse,
 } from "../lib/adminAuth.mjs";
 
+const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 const allowedVisuals = new Set(["assistant", "portfolio", "collaboration"]);
 const allowedMediaTypes = new Set(["image", "video", "audio", "document"]);
 const allowedCustomLayouts = new Set(["cards", "timeline", "tags"]);
@@ -396,8 +397,8 @@ export function createPortfolioContentHandler({ getStore: getStoreProvider = get
     if (!config || !getSession(event, config.sessionSecret)) {
       return jsonResponse(401, { error: "Sign in to update portfolio content." });
     }
-    if (!event.body || Buffer.byteLength(event.body, "utf8") > 256000) {
-      return jsonResponse(400, { error: "Portfolio content is empty or too large." });
+    if (!event.body || Buffer.byteLength(event.body, "utf8") > MAX_CONTENT_BYTES) {
+      return jsonResponse(400, { error: "Portfolio content is empty or exceeds the 4 MB limit." });
     }
 
     let input;
