@@ -396,16 +396,16 @@ test("portfolio content validation accepts multi-image project galleries and rej
   });
   assert.equal(unsafeGallery, null);
 
-  const tooManyGallery = validateContent({
+  const largeGallery = validateContent({
     ...defaultPortfolioContent,
     projects: [
       {
         ...defaultPortfolioContent.projects[0],
-        gallery: Array.from({ length: 13 }, (_, i) => ({ url: `https://example.com/${i}.png`, mediaType: "image" })),
+        gallery: Array.from({ length: 30 }, (_, i) => ({ url: `https://example.com/${i}.png`, mediaType: "image" })),
       },
     ],
   });
-  assert.equal(tooManyGallery, null);
+  assert.equal(largeGallery.projects[0].gallery.length, 30);
 });
 
 test("inbox messages can be submitted publicly and managed only by a Firebase admin session", async () => {

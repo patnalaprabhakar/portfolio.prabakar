@@ -212,7 +212,7 @@ export function validateContent(input) {
       cleanProject.executionDetails = cleanText(project.executionDetails, 800);
     }
     if (project.gallery !== undefined) {
-      if (!Array.isArray(project.gallery) || project.gallery.length > 12) {
+      if (!Array.isArray(project.gallery)) {
         return null;
       }
       const gallery = [];

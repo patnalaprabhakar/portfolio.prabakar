@@ -10,7 +10,6 @@ const MAX_FILE_SIZE = 200 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 2 * 1024 * 1024;
 const MAX_CHUNK_RETRIES = 4;
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
-const MAX_GALLERY_ITEMS = 12;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -143,7 +142,6 @@ export function GalleryUploadField({
   const [previewIndex, setPreviewIndex] = useState(-1);
 
   const safeItems = Array.isArray(items) ? items : [];
-  const remaining = Math.max(0, MAX_GALLERY_ITEMS - safeItems.length);
   const accepted = FILE_TYPES.media.accept.split(",");
 
   const handleFilesChange = async (event) => {
@@ -151,11 +149,6 @@ export function GalleryUploadField({
     event.target.value = "";
     if (files.length === 0) return;
     setError("");
-
-    if (files.length > remaining) {
-      setError(`You can add up to ${remaining} more file${remaining === 1 ? "" : "s"} (max ${MAX_GALLERY_ITEMS} per project).`);
-      return;
-    }
 
     for (const file of files) {
       if (file.size > MAX_FILE_SIZE) {
@@ -216,21 +209,19 @@ export function GalleryUploadField({
   return (
     <div className="gallery-upload-field">
       <label className="cc-field">
-        <span>{label} ({safeItems.length} / {MAX_GALLERY_ITEMS})</span>
+        <span>{label} ({safeItems.length})</span>
         <input
           type="file"
           multiple
           accept={FILE_TYPES.media.accept}
           aria-label={label}
-          disabled={uploading || remaining === 0}
+          disabled={uploading}
           onChange={handleFilesChange}
         />
         <span className="cc-helper">
           {uploading
             ? progress
-            : remaining === 0
-              ? `Maximum ${MAX_GALLERY_ITEMS} additional files reached.`
-              : `Select one or multiple images, videos (MP4/WebM), audio (MP3), or PDFs · max 200 MB each · stored in Turso`}
+            : `Select one or multiple images, videos (MP4/WebM), audio (MP3), or PDFs · max 200 MB each · stored in Turso`}
         </span>
       </label>
 
