@@ -133,7 +133,7 @@ test("media upload rejects uploads requiring more than 200 MB of chunks", async 
       fileName: "large.png",
       contentType: "image/png",
       data,
-      chunkCount: 51,
+      chunkCount: 101,
     }),
   );
 
@@ -141,7 +141,7 @@ test("media upload rejects uploads requiring more than 200 MB of chunks", async 
   assert.equal(assetsData.size, 0);
 });
 
-test("media upload and route allow the 50th chunk for 200 MB videos", async () => {
+test("media upload and route allow the 100th chunk for 2 MB-chunked 200 MB videos", async () => {
   const uploadId = randomUUID();
   const data = Buffer.from([0, 0, 0, 24, 102, 116, 121, 112, 109, 112, 52, 50]);
   const upload = await uploadHandler(
@@ -150,18 +150,18 @@ test("media upload and route allow the 50th chunk for 200 MB videos", async () =
       contentType: "video/mp4",
       data,
       uploadId,
-      chunkIndex: 49,
-      chunkCount: 50,
+      chunkIndex: 99,
+      chunkCount: 100,
     }),
   );
   assert.equal(upload.statusCode, 201);
 
   const served = await mediaHandler({
     httpMethod: "GET",
-    queryStringParameters: { id: uploadId, chunk: "49" },
+    queryStringParameters: { id: uploadId, chunk: "99" },
   });
   assert.equal(served.statusCode, 200);
-  assert.equal(served.headers["x-media-chunk-count"], "50");
+  assert.equal(served.headers["x-media-chunk-count"], "100");
 });
 
 test("media route rejects malformed asset ids", async () => {

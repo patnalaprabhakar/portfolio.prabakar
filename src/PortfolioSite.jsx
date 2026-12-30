@@ -7,6 +7,32 @@ import ProjectModal from "./ProjectModal.jsx";
 import PortfolioMedia, { usePortfolioMediaUrl } from "./PortfolioMedia.jsx";
 import { defaultPortfolioContent } from "./portfolioContent.js";
 
+const RETRYABLE_API_STATUSES = new Set([429, 502, 503, 504]);
+
+async function fetchWithRetry(url, options = {}, maxAttempts = 3) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(url, options);
+      if (RETRYABLE_API_STATUSES.has(response.status) && attempt < maxAttempts) {
+        lastError = new Error(`Request failed (${response.status}).`);
+        await new Promise((resolve) => setTimeout(resolve, 450 * attempt));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 450 * attempt));
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof TypeError || /failed to fetch/i.test(lastError?.message || "")
+    ? new Error("Could not reach the server. Check your internet connection and try again.")
+    : lastError;
+}
+
 function ProjectVisual({ variant }) {
   return (
     <div className={`project-visual ${variant}`} aria-hidden="true">
@@ -112,7 +138,7 @@ export default function PortfolioSite({
       return;
     }
     let active = true;
-    fetch("/.netlify/functions/portfolio-content", { cache: "no-store" })
+    fetchWithRetry("/.netlify/functions/portfolio-content", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
@@ -143,7 +169,7 @@ export default function PortfolioSite({
     setInboxLoading(true);
     setInboxError("");
     try {
-      const response = await fetch("/.netlify/functions/messages", {
+      const response = await fetchWithRetry("/.netlify/functions/messages", {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -204,7 +230,7 @@ export default function PortfolioSite({
     setSaveBusy(true);
     setSaveError("");
     try {
-      const response = await fetch("/.netlify/functions/portfolio-content", {
+      const response = await fetchWithRetry("/.netlify/functions/portfolio-content", {
         method: "PUT",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
@@ -435,7 +461,7 @@ export default function PortfolioSite({
     setProjectBusy(true);
     setProjectError("");
     try {
-      const response = await fetch("/.netlify/functions/portfolio-content", {
+      const response = await fetchWithRetry("/.netlify/functions/portfolio-content", {
         method: "PUT",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },

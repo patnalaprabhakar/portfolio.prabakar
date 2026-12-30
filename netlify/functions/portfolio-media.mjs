@@ -3,7 +3,7 @@ import { jsonResponse } from "../lib/adminAuth.mjs";
 
 const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const MAX_INLINE_RESPONSE_BYTES = 4 * 1024 * 1024;
-const MAX_CHUNK_COUNT = 50;
+const MAX_CHUNK_COUNT = 100;
 
 function safeFileName(fileName) {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "portfolio-media";

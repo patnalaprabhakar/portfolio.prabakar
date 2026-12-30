@@ -7,8 +7,21 @@ import PortfolioMedia, {
 import VideoPlayer from "./VideoPlayer.jsx";
 
 const MAX_FILE_SIZE = 200 * 1024 * 1024;
-const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
+const UPLOAD_CHUNK_SIZE = 2 * 1024 * 1024;
+const MAX_CHUNK_RETRIES = 4;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 const MAX_GALLERY_ITEMS = 12;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isFriendlyNetworkError(error) {
+  return (
+    error instanceof TypeError ||
+    /failed to fetch|networkerror|load failed|network request failed/i.test(error?.message || "")
+  );
+}
 const FILE_TYPES = {
   image: {
     accept: "image/jpeg,image/png,image/webp",
@@ -48,30 +61,60 @@ export async function uploadPortfolioMediaFile(file, onProgress) {
   let result;
   for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
     const start = chunkIndex * UPLOAD_CHUNK_SIZE;
+    const chunkBlob = file.slice(start, Math.min(start + UPLOAD_CHUNK_SIZE, file.size));
     onProgress?.(chunkIndex, chunkCount);
-    const response = await fetch("/.netlify/functions/portfolio-media-upload", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "content-type": mimeType,
-        "x-file-name": encodeURIComponent(file.name),
-        "x-upload-id": uploadId,
-        "x-chunk-index": String(chunkIndex),
-        "x-chunk-count": String(chunkCount),
-      },
-      body: file.slice(start, Math.min(start + UPLOAD_CHUNK_SIZE, file.size)),
-    });
-    const responseText = await response.text();
-    try {
-      result = JSON.parse(responseText);
-    } catch {
-      if (response.status === 413 || /payload too large/i.test(responseText)) {
-        throw new Error("The server rejected an upload chunk. Try again, or ask the site host to raise its request size limit.");
+
+    let lastError = null;
+    for (let attempt = 1; attempt <= MAX_CHUNK_RETRIES; attempt += 1) {
+      try {
+        const response = await fetch("/.netlify/functions/portfolio-media-upload", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "content-type": mimeType,
+            "x-file-name": encodeURIComponent(file.name),
+            "x-upload-id": uploadId,
+            "x-chunk-index": String(chunkIndex),
+            "x-chunk-count": String(chunkCount),
+          },
+          body: chunkBlob,
+        });
+        const responseText = await response.text();
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < MAX_CHUNK_RETRIES) {
+          lastError = new Error(`Temporary server error (${response.status}).`);
+          onProgress?.(chunkIndex, chunkCount, `retrying ${attempt + 1}/${MAX_CHUNK_RETRIES}`);
+          await sleep(600 * attempt * attempt);
+          continue;
+        }
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          if (response.status === 413 || /payload too large/i.test(responseText)) {
+            throw new Error("The server rejected an upload chunk. Try again, or ask the site host to raise its request size limit.");
+          }
+          throw new Error(responseText.trim() || "The server returned an invalid upload response.");
+        }
+        if (!response.ok) {
+          throw new Error(result.error || "Media upload failed.");
+        }
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        if (isFriendlyNetworkError(err) && attempt < MAX_CHUNK_RETRIES) {
+          onProgress?.(chunkIndex, chunkCount, `retrying ${attempt + 1}/${MAX_CHUNK_RETRIES}`);
+          await sleep(600 * attempt * attempt);
+          continue;
+        }
+        throw isFriendlyNetworkError(err)
+          ? new Error("Upload connection dropped (Failed to fetch). Check your internet connection and try again.")
+          : err;
       }
-      throw new Error(responseText.trim() || "The server returned an invalid upload response.");
     }
-    if (!response.ok) {
-      throw new Error(result.error || "Media upload failed.");
+    if (lastError) {
+      throw isFriendlyNetworkError(lastError)
+        ? new Error("Upload connection dropped (Failed to fetch). Check your internet connection and try again.")
+        : lastError;
     }
     onProgress?.(chunkIndex + 1, chunkCount);
   }
@@ -133,10 +176,11 @@ export function GalleryUploadField({
       for (let index = 0; index < files.length; index += 1) {
         const currentFile = files[index];
         uploaded.push(
-          await uploadPortfolioMediaFile(currentFile, (done, total) => {
+          await uploadPortfolioMediaFile(currentFile, (done, total, note) => {
             const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            const suffix = note ? ` · ${note}` : "";
             setProgress(
-              `Uploading ${index + 1}/${files.length}: ${currentFile.name} (${pct}%)...`,
+              `Uploading ${index + 1}/${files.length}: ${currentFile.name} (${pct}%${suffix})...`,
             );
           }),
         );
@@ -339,9 +383,10 @@ export default function MediaUploadField({
     setUploadProgress("Starting upload...");
     onUploadingChange?.(true);
     try {
-      const uploaded = await uploadPortfolioMediaFile(file, (done, total) => {
+      const uploaded = await uploadPortfolioMediaFile(file, (done, total, note) => {
         const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-        setUploadProgress(`Uploading to Turso (${done}/${total} chunks · ${pct}%)...`);
+        const suffix = note ? ` · ${note}` : "";
+        setUploadProgress(`Uploading to Turso (${done}/${total} chunks · ${pct}%${suffix})...`);
       });
       onChange(uploaded.url);
       onMediaTypeChange?.(uploaded.mediaType);

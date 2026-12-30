@@ -1,5 +1,31 @@
 import React, { useEffect, useRef, useState } from "react";
 
+const RETRYABLE_MEDIA_STATUSES = new Set([429, 502, 503, 504]);
+
+async function fetchMediaChunkWithRetry(url, maxAttempts = 3) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (RETRYABLE_MEDIA_STATUSES.has(response.status) && attempt < maxAttempts) {
+        lastError = new Error(`Media request failed (${response.status}).`);
+        await new Promise((resolve) => setTimeout(resolve, 450 * attempt));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 450 * attempt));
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof TypeError || /failed to fetch/i.test(lastError?.message || "")
+    ? new Error("Could not load media due to a network error. Please refresh and try again.")
+    : lastError;
+}
+
 export function usePortfolioMediaState(source) {
   const [state, setState] = useState({
     url: source && !source.startsWith("/.netlify/functions/portfolio-media?id=") ? source : "",
@@ -22,13 +48,13 @@ export function usePortfolioMediaState(source) {
     const load = async () => {
       try {
         const separator = source.includes("?") ? "&" : "?";
-        const first = await fetch(`${source}${separator}chunk=0`);
+        const first = await fetchMediaChunkWithRetry(`${source}${separator}chunk=0`);
         if (!first.ok) throw new Error(`Media request failed (${first.status}).`);
         const count = Number(first.headers.get("x-media-chunk-count") || 1);
         const contentType = first.headers.get("x-media-content-type") || first.headers.get("content-type") || "application/octet-stream";
         const parts = new Array(count);
         parts[0] = await first.blob();
-        const CONCURRENCY = 4;
+        const CONCURRENCY = 3;
         for (let start = 1; start < count; start += CONCURRENCY) {
           if (!active) return;
           const batchEnd = Math.min(start + CONCURRENCY, count);
@@ -36,7 +62,7 @@ export function usePortfolioMediaState(source) {
           for (let index = start; index < batchEnd; index += 1) indices.push(index);
           const blobs = await Promise.all(
             indices.map(async (index) => {
-              const response = await fetch(`${source}${separator}chunk=${index}`);
+              const response = await fetchMediaChunkWithRetry(`${source}${separator}chunk=${index}`);
               if (!response.ok) throw new Error(`Media chunk ${index + 1} failed to load.`);
               return response.blob();
             }),

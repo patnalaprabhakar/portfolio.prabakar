@@ -8,6 +8,7 @@ import {
 
 const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
 const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
+const MAX_CHUNK_COUNT = 100;
 const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -101,7 +102,7 @@ export function createMediaUploadHandler({
       !Number.isInteger(chunkIndex) ||
       !Number.isInteger(chunkCount) ||
       chunkCount < 1 ||
-      chunkCount > Math.ceil(MAX_MEDIA_BYTES / MAX_CHUNK_BYTES) ||
+      chunkCount > MAX_CHUNK_COUNT ||
       chunkIndex < 0 ||
       chunkIndex >= chunkCount
     ) {
